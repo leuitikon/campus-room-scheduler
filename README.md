@@ -43,19 +43,20 @@ Web system built for my university to manage classroom and lab bookings without 
 
 ### How to Run
 
-1. **Download the project:**
-   * Click the green **`<> Code`** button at the top of this page and select **`Download ZIP`**, then extract the folder (or run `git clone https://github.com/leuitikon/campus-room-scheduler.git`).
-2. **Open a terminal inside the project folder and run:**
+**Option 1: Windows Executable (No Python required)**
+1. Go to the [**Releases**](https://github.com/leuitikon/campus-room-scheduler/releases) page on the right sidebar and download `CampusRoomScheduler.exe`.
+2. Double-click the file to run it (if Windows SmartScreen shows a warning, click **More info** > **Run anyway**).
+3. Your browser will open automatically at `http://127.0.0.1:5000` and create the local database (`rooms.db`).
+
+**Option 2: Run from Source Code (PyCharm / VS Code)**
+1. Click **`<> Code`** > **`Download ZIP`** and extract the folder.
+2. Open the folder in **PyCharm** or **VS Code** (accept creating a `.venv` if prompted).
+3. In the editor's terminal, run:
    ```bash
-   python -m venv .venv
-   .venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
    pip install -r requirements.txt
    python app.py
    ```
-   *(On Windows, if `python` is not recognized, try replacing `python` with `py`.)*
-
-Open `http://127.0.0.1:5000` in your browser. The SQLite database (`rooms.db`) is created automatically on first run.
-
+4. Open `http://127.0.0.1:5000` in your browser.
 ### Demo Accounts
 
 | Role | Username / ID | Password |
@@ -105,19 +106,20 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 
 ### Como Rodar
 
-1. **Baixe o projeto:**
-   * Clique no botão verde **`<> Code`** no topo desta página e escolha **`Download ZIP`**, depois extraia a pasta (ou execute `git clone https://github.com/leuitikon/campus-room-scheduler.git`).
-2. **Abra o terminal dentro da pasta extraída e execute:**
+**Opção 1: Executável Windows (Não precisa ter Python instalado)**
+1. Acesse a aba [**Releases**](https://github.com/leuitikon/campus-room-scheduler/releases) no menu direito desta página e baixe o arquivo `CampusRoomScheduler.exe`.
+2. Dê dois cliques no arquivo para abrir (se o Windows SmartScreen exibir um aviso, clique em **Mais informações** > **Executar assim mesmo**).
+3. O navegador abrirá automaticamente em `http://127.0.0.1:5000` e criará o banco de dados local (`rooms.db`).
+
+**Opção 2: Rodar pelo Código-Fonte (PyCharm / VS Code)**
+1. Clique em **`<> Code`** > **`Download ZIP`** e extraia a pasta.
+2. Abra a pasta no **PyCharm** ou **VS Code** (aceite criar o ambiente `.venv` se aparecer o aviso).
+3. No terminal do editor, execute:
    ```bash
-   python -m venv .venv
-   .venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
    pip install -r requirements.txt
    python app.py
    ```
-   *(No Windows, se o comando `python` não for reconhecido, substitua `python` por `py`.)*
-
-Acesse `http://127.0.0.1:5000` no navegador. O banco SQLite (`rooms.db`) é gerado automaticamente na primeira execução.
-### Contas de Teste
+4. Acesse `http://127.0.0.1:5000` no navegador.
 
 | Perfil | Usuário / ID | Senha |
 | :--- | :--- | :--- |
