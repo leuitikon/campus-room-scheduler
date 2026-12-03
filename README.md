@@ -44,9 +44,50 @@ Web system built for my university to manage classroom and lab bookings without 
 ### How to Run
 
 ```bash
-git clone https://github.com/leuitikon/campus-room-scheduler.git
+git clone [https://github.com/leuitikon/campus-room-scheduler.git](https://github.com/leuitikon/campus-room-scheduler.git)
 cd campus-room-scheduler
 python -m venv .venv
 .venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 python app.py
+```
+
+Open `http://127.0.0.1:5000` in your browser. The SQLite database (`rooms.db`) is created automatically on first run.
+
+### Demo Accounts
+
+| Role | Username / ID | Password |
+| :--- | :--- | :--- |
+| Admin / IT | `admin` | `admin123` |
+| Professor | `12345` | `prof123` |
+| Professor | `67890` | `prof123` |
+
+---
+
+## Português
+
+Sistema web feito para a minha faculdade para reservar salas e laboratórios sem gerar conflitos entre professores, além de centralizar avisos e chamados de TI. Desenvolvido unindo vibe coding com meus próprios conhecimentos de programação e banco de dados.
+
+### Telas
+
+**Login**
+![Tela de Login](docs/login_image.png)
+
+**Portal do Professor**
+![Painel do Professor](docs/professor_image_1.png)
+
+**Painel Admin / TI**
+![Painel Administrativo 1](docs/admin_image_1.png)
+![Painel Administrativo 2](docs/admin_image_2.png)
+![Painel Administrativo 3](docs/admin_image_3.png)
+
+### Funcionalidades
+
+**Professores**
+* Filtrar salas por data, bloco, andar, capacidade e softwares/equipamentos instalados.
+* Reservar turnos avulsos ou recorrentes por 2 semanas (bloqueia conflitos e horários passados).
+* Relatar problemas nas salas ou pedir instalação de softwares para a TI.
+* Visualizar avisos e alertas de manutenção enviados pela Administração/TI.
+
+**Administração e TI**
+* Visualizar os painéis dos professores e acompanhar todas as reservas diárias/semanais
