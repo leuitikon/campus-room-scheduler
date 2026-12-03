@@ -49,7 +49,10 @@ pip install -r requirements.txt
 python app.py
 ```
 
-# Portuguese
+----------------------------------------------------------------------------------------------------------
+
+
+# Português:
 
 
 # Campus Room Scheduler
