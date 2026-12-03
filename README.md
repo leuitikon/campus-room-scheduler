@@ -90,4 +90,34 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 * Visualizar avisos e alertas de manutenção enviados pela Administração/TI.
 
 **Administração e TI**
-* Visualizar os painéis dos professores e acompanhar todas as reservas diárias/semanais
+* Visualizar os painéis dos professores e acompanhar todas as reservas diárias/semanais.
+* Checar a porcentagem de uso de cada sala e turnos ociosos.
+* Enviar avisos, bloquear salas em manutenção (notificando os professores afetados) e resolver chamados de TI.
+* Importar usuários/salas em lote via `.xlsx`/`.csv` e exportar relatórios em Excel (`.xlsx`) para ter uma visão geral da semana.
+
+### Bibliotecas Utilizadas
+
+* **Externas:** `Flask`, `OpenPyXL`
+* **Nativas do Python:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`
+* **Front-End:** HTML, CSS (Modo Claro/Escuro), JavaScript
+
+### Como Rodar
+
+```bash
+git clone [https://github.com/leuitikon/campus-room-scheduler.git](https://github.com/leuitikon/campus-room-scheduler.git)
+cd campus-room-scheduler
+python -m venv .venv
+.venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python app.py
+```
+
+Acesse `http://127.0.0.1:5000` no navegador. O banco SQLite (`rooms.db`) é gerado automaticamente na primeira execução.
+
+### Contas de Teste
+
+| Perfil | Usuário / ID | Senha |
+| :--- | :--- | :--- |
+| Admin / TI | `admin` | `admin123` |
+| Professor | `12345` | `prof123` |
+| Professor | `67890` | `prof123` |
