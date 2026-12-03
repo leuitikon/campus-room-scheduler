@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Room & Lab Search and Booking - Faculty Portal</title>
+
+    <!-- ANTI-FLASH SCRIPT: Runs before body renders to apply saved Dark Mode -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem("room_system_theme");
+            if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.documentElement.setAttribute("data-theme", "dark");
+            }
+        })();
+    </script>
+
+    <!-- CSS STYLES: Uses CSS variables (:root and [data-theme="dark"]) to switch themes seamlessly -->
+    <style>
+        :root {
+            --bg: #f4f6f9; --card: #ffffff; --card-alt: #f8fafc; --input-bg: #ffffff;
+            --primary: #1d4ed8; --primary-hover: #1e40af;
+            --success: #15803d; --success-bg: #dcfce7;
+            --danger: #b91c1c; --danger-bg: #fee2e2;
+            --text: #1e293b; --text-strong: #0f172a; --muted: #475569;
+            --border: #cbd5e1; --border-card: #e2e8f0;
+            --shadow: 0 2px 6px rgba(0,0,0,0.04);
+            color-scheme: light;
+        }
+        [data-theme="dark"] {
+            --bg: #0b1120; --card: #111827; --card-alt: #1e293b; --input-bg: #0f172a;
+            --primary: #3b82f6; --primary-hover: #2563eb;
+            --success: #4ade80; --success-bg: rgba(21, 128, 61, 0.22);
+            --danger: #f87171; --danger-bg: rgba(185, 28, 28, 0.24);
+            --text: #e2e8f0; --text-strong: #f8fafc; --muted: #94a3b8;
+            --border: #334155; --border-card: #1e293b;
+            --shadow: 0 4px 12px rgba(0,0,0,0.35);
+            color-scheme: dark;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; transition: background-color 0.2s, color 0.2s; }
+        .container { max-width: 1280px; margin: 0 auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 14px 20px; border-radius: 10px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; border: 1px solid #1e293b; }
+        .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .topbar a, .topbar button.nav-btn { color: #fff; text-decoration: none; font-size: 0.88rem; padding: 8px 14px; border-radius: 7px; background: rgba(255,255,255,0.14); font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; position: relative; }
+        .topbar a:hover, .topbar button.nav-btn:hover { background: rgba(255,255,255,0.24); }
+        .topbar button.nav-btn-highlight { background: #2563eb; }
+        .topbar button.nav-btn-ti { background: #b45309; }
+        .topbar button.btn-theme-toggle { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.22); }
+        .topbar button.nav-btn-notif { background: #1e293b; border: 1px solid rgba(255,255,255,0.25); }
+        .topbar button.nav-btn-notif.has-restriction { background: #991b1b; border-color: #fca5a5; animation: pulseAlert 2s infinite; }
+        .notif-badge { background: #ef4444; color: #fff; font-size: 0.74rem; font-weight: 800; padding: 2px 7px; border-radius: 999px; line-height: 1.2; }
+        @keyframes pulseAlert { 0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 70% { box-shadow: 0 0 0 8px rgba(239,68,68,0); } 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); } }
+        .restriction-top-banner { background: #fef2f2; border: 2px solid #dc2626; color: #991b1b; padding: 14px 18px; border-radius: 10px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+        [data-theme="dark"] .restriction-top-banner { background: rgba(127,29,29,0.35); border-color: #ef4444; color: #fecaca; }
+        .restriction-top-banner button { background: #dc2626; color: #fff; border: none; padding: 8px 14px; border-radius: 7px; font-weight: 700; cursor: pointer; }
+        .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+        .header h1 { margin: 0; font-size: 1.6rem; color: var(--text-strong); }
+        .kpis { display: flex; gap: 12px; flex-wrap: wrap; }
+        .kpi-box { background: var(--card); padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border-card); box-shadow: var(--shadow); }
+        .kpi-box span { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; font-weight: 700; }
+        .kpi-box strong { font-size: 1.25rem; color: var(--primary); }
+        .alert { padding: 14px 18px; border-radius: 8px; margin-bottom: 18px; font-weight: 600; font-size: 0.95rem; }
+        .alert.success { background: var(--success-bg); color: var(--success); border: 1px solid #86efac; }
+        .alert.error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; }
+        .filter-bar { background: var(--card); padding: 20px; border-radius: 12px; border: 1px solid var(--border-card); margin-bottom: 24px; box-shadow: var(--shadow); }
+        .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; align-items: end; }
+        .form-group label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+        .form-group input, .form-group select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.93rem; background: var(--input-bg); color: var(--text); }
+        .weekdays-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-card); }
+        .weekdays-bar span.label-bar { font-size: 0.84rem; font-weight: 700; color: var(--text); margin-right: 4px; }
+        .day-chip { padding: 6px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; text-decoration: none; border: 1px solid var(--border); color: var(--text); background: var(--card-alt); }
+        .day-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .day-chip.week-view { background: #eff6ff; color: #1d4ed8; border-color: #93c5fd; }
+        [data-theme="dark"] .day-chip.week-view { background: rgba(37,99,235,0.2); color: #93c5fd; border-color: #1d4ed8; }
+        .day-chip.week-view.active { background: #1e3a8a; color: #fff; border-color: #3b82f6; }
+        .filter-actions { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-card); }
+        .checkboxes-wrapper { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+        .checkbox-group { display: flex; align-items: center; gap: 8px; font-size: 0.93rem; font-weight: 600; color: var(--text); }
+        .checkbox-group input { width: 18px; height: 18px; cursor: pointer; }
+        .btns-row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn { background: var(--primary); color: #fff; border: none; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 0.94rem; cursor: pointer; text-decoration: none; display: inline-block; text-align: center; }
+        .btn:hover { background: var(--primary-hover); }
+        .btn-secondary { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
+        .btn-disabled { background: #64748b; color: #fff; border: none; padding: 11px 20px; border-radius: 8px; font-weight: 700; font-size: 0.94rem; width: 100%; cursor: not-allowed; }
+        .weekly-box { background: var(--card); border-radius: 12px; border: 1px solid var(--border-card); padding: 20px; margin-bottom: 24px; overflow-x: auto; box-shadow: var(--shadow); }
+        .weekly-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 820px; }
+        .weekly-table th, .weekly-table td { border: 1px solid var(--border); padding: 9px 10px; text-align: left; vertical-align: top; }
+        .weekly-table th { background: var(--card-alt); color: var(--text-strong); font-weight: 700; }
+        .pill-free { display: inline-block; background: var(--success-bg); color: var(--success); padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 0.76rem; }
+        .pill-busy { display: block; background: var(--danger-bg); color: var(--danger); padding: 3px 7px; border-radius: 5px; font-weight: 600; font-size: 0.75rem; margin-bottom: 4px; }
+        .pill-maint { display: inline-block; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 5px; font-weight: 700; font-size: 0.76rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+        .card { background: var(--card); border-radius: 12px; border: 1px solid var(--border-card); padding: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; justify-content: space-between; }
+        .card.card-maintenance { border: 2px solid #f59e0b; background: #fffbeb; }
+        [data-theme="dark"] .card.card-maintenance { background: rgba(120,53,15,0.22); border-color: #d97706; }
+        .card-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border-card); padding-bottom: 12px; margin-bottom: 12px; gap: 10px; }
+        .card-header h2 { margin: 0 0 6px 0; font-size: 1.18rem; color: var(--text-strong); }
+        .badges-row { display: flex; flex-wrap: wrap; gap: 6px; }
+        .badge-block { display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; }
+        .block-blue { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+        .block-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+        .block-beige { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+        .badge-floor { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); padding: 3px 9px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; }
+        [data-theme="dark"] .block-blue { background: rgba(37,99,235,0.25); color: #93c5fd; border-color: #2563eb; }
+        [data-theme="dark"] .block-red { background: rgba(220,38,38,0.25); color: #fca5a5; border-color: #dc2626; }
+        [data-theme="dark"] .block-beige { background: rgba(217,119,6,0.25); color: #fcd34d; border-color: #d97706; }
+        .badge-status { padding: 5px 10px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; text-align: right; max-width: 175px; line-height: 1.3; }
+        .free { background: var(--success-bg); color: var(--success); border: 1px solid #86efac; }
+        .booked { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+        .restricted { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; }
+        .maint-banner { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 12px; line-height: 1.45; }
+        [data-theme="dark"] .maint-banner { background: rgba(180,83,9,0.25); border-color: #f59e0b; color: #fde68a; }
+        .specs { font-size: 0.89rem; color: var(--text); margin-bottom: 12px; line-height: 1.65; }
+        .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .tag { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 4px 10px; border-radius: 6px; font-size: 0.79rem; font-weight: 600; }
+        [data-theme="dark"] .tag { background: rgba(59,130,246,0.18); color: #93c5fd; border-color: #1d4ed8; }
+        .ti-btn { background: var(--card-alt); color: var(--text); border: 1px dashed var(--border); width: 100%; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; font-weight: 700; cursor: pointer; margin-bottom: 14px; text-align: center; }
+        .bookings-list { background: var(--card-alt); border-radius: 8px; padding: 12px; margin-bottom: 15px; font-size: 0.85rem; border: 1px solid var(--border-card); }
+        .bookings-list h4 { margin: 0 0 6px 0; font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+        .booking-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--border); color: var(--danger); font-weight: 600; gap: 8px; }
+        .admin-id-tag { background: #1e1b4b; color: #fff; padding: 2px 7px; border-radius: 5px; font-size: 0.74rem; font-weight: 700; margin-left: 4px; }
+        .btn-cancel { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; border-radius: 5px; padding: 3px 8px; font-size: 0.76rem; cursor: pointer; font-weight: 700; }
+        .booking-box { border-top: 1px solid var(--border-card); padding-top: 14px; }
+        .field-group { margin-bottom: 10px; }
+        .field-label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+        .booking-box input[type="text"], .booking-box select, .modal-card input[type="text"], .modal-card input[type="password"], .modal-card select, .modal-card textarea { padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.88rem; width: 100%; background: var(--input-bg); color: var(--text); }
+        .req-star { color: #ef4444; }
+        .repeat-week-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; padding: 9px 11px; margin-bottom: 10px; }
+        .repeat-week-label { display: flex; align-items: center; gap: 8px; font-size: 0.83rem; font-weight: 700; color: #1e3a8a; cursor: pointer; }
+        .repeat-preview { font-size: 0.78rem; color: #1d4ed8; margin-top: 5px; font-weight: 600; }
+        [data-theme="dark"] .repeat-week-box { background: rgba(30,58,138,0.25); border-color: #1d4ed8; }
+        [data-theme="dark"] .repeat-week-label { color: #bfdbfe; }
+        [data-theme="dark"] .repeat-preview { color: #93c5fd; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.72); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+        .modal-overlay.open { display: flex; }
+        .modal-card { background: var(--card); color: var(--text); width: 100%; max-width: 680px; border-radius: 14px; padding: 24px; box-shadow: 0 20px 35px rgba(0,0,0,0.45); max-height: 88vh; overflow-y: auto; border: 1px solid var(--border); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-card); padding-bottom: 12px; margin-bottom: 14px; gap: 10px; flex-wrap: wrap; }
+        .modal-header h3 { margin: 0; font-size: 1.2rem; color: var(--text-strong); }
+        .modal-close { background: var(--card-alt); border: 1px solid var(--border); font-size: 1.2rem; font-weight: bold; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; color: var(--text); }
+        .my-res-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 9px; margin-bottom: 10px; background: var(--card-alt); }
+        .status-pill-pending { background: #fef3c7; color: #b45309; padding: 3px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+        .status-pill-resolved { background: var(--success-bg); color: var(--success); padding: 3px 9px; border-radius: 6px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+        .notif-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border-card); }
+        .notif-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+        .notif-tab { background: var(--card-alt); border: 1px solid var(--border); color: var(--text); padding: 5px 11px; border-radius: 16px; font-size: 0.79rem; font-weight: 700; cursor: pointer; }
+        .notif-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-mark-all { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 5px 11px; border-radius: 7px; font-size: 0.79rem; font-weight: 700; cursor: pointer; }
+        .notif-item { padding: 13px 14px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; }
+        .notif-item.unread { background: #eff6ff; border-color: #93c5fd; border-left: 4px solid #1d4ed8; }
+        .notif-item.unread.type-maintenance { background: #fef2f2; border-color: #fca5a5; border-left: 4px solid #dc2626; }
+        .notif-item.unread.type-booking_error { background: #fff7ed; border-color: #fdba74; border-left: 4px solid #ea580c; }
+        .notif-item.unread.type-booking_success { background: #f0fdf4; border-color: #86efac; border-left: 4px solid #16a34a; }
+        .notif-item.read { background: var(--card-alt); opacity: 0.86; }
+        [data-theme="dark"] .notif-item.unread { background: rgba(30,58,138,0.3); border-color: #2563eb; border-left: 4px solid #3b82f6; }
+        [data-theme="dark"] .notif-item.unread.type-maintenance { background: rgba(127,29,29,0.32); border-color: #dc2626; border-left: 4px solid #ef4444; }
+        [data-theme="dark"] .notif-item.unread.type-booking_error { background: rgba(124,45,18,0.32); border-color: #ea580c; border-left: 4px solid #f97316; }
+        [data-theme="dark"] .notif-item.unread.type-booking_success { background: rgba(20,83,45,0.32); border-color: #16a34a; border-left: 4px solid #22c55e; }
+        .notif-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
+        .notif-title { font-weight: 700; font-size: 0.92rem; color: var(--text-strong); }
+        .notif-time { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+        .notif-msg { font-size: 0.85rem; color: var(--text); line-height: 1.45; margin-bottom: 6px; }
+        .notif-footer { display: flex; justify-content: space-between; align-items: center; }
+        .notif-tag-new { background: var(--primary); color: #fff; font-size: 0.68rem; font-weight: 800; padding: 2px 7px; border-radius: 5px; text-transform: uppercase; }
+        .notif-tag-read { color: var(--muted); font-size: 0.73rem; font-weight: 600; }
+        .btn-read-one { background: var(--card); border: 1px solid var(--border); color: var(--text); font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+        .empty-state-card { background: var(--card); padding: 24px; border-radius: 12px; border: 1px solid var(--border-card); grid-column: 1 / -1; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- TOP NAVIGATION BAR: Reads data from Flask 'session' and opens modals via onclick -->
+    <div class="topbar">
+        <div>Logged in as: <strong>{{ session['name'] }}</strong> (ID: {{ session['username'] }})</div>
+        <div class="topbar-actions">
+            <button type="button" class="nav-btn btn-theme-toggle" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
+            <button type="button" id="btn-notifications" class="nav-btn nav-btn-notif {% if unread_restrictions > 0 %}has-restriction{% endif %}" onclick="openModal('modal-notifications')">
+                🔔 Notifications
+                <span id="notif-badge-count" class="notif-badge" {% if unread_count == 0 %}style="display:none;"{% endif %}>{{ unread_count }}</span>
+            </button>
+            <button type="button" class="nav-btn nav-btn-highlight" onclick="openModal('modal-my-bookings')">My Bookings ({{ my_bookings|length }})</button>
+            <button type="button" class="nav-btn nav-btn-ti" onclick="openModal('modal-my-tickets')">My IT Tickets ({{ my_tickets|length }})</button>
+            <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
+            {% if session['role'] == 'admin' %}<a href="/admin">Admin Panel</a>{% endif %}
+            <a href="/logout">Logout</a>
+        </div>
+    </div>
+
+    <!-- URGENT BANNER: Automatically shown if the professor has an unread room restriction alert -->
+    {% if unread_restrictions > 0 %}
+    <div class="restriction-top-banner" id="banner-urgent-restriction">
+        <div><strong>⚠️ Attention, {{ session['name'] }}!</strong> A room where you have a scheduled class has been restricted by IT/Administration.</div>
+        <button type="button" onclick="openModal('modal-notifications')">View Details in Notification Center</button>
+    </div>
+    {% endif %}
+
+    <!-- HEADER AND DAILY KPIS -->
+    <div class="header">
+        <div>
+            <h1>Room & Lab Search and Booking</h1>
+            <small style="color: var(--muted); font-size: 0.9rem;">Viewing: <strong>{{ current_weekday_name }}, {{ date_filter_us }}</strong></small>
+        </div>
+        <div class="kpis">
+            <div class="kpi-box"><span>Total Rooms</span><strong>{{ total_rooms }}</strong></div>
+            <div class="kpi-box"><span>Available Today</span><strong>{{ available_rooms_today }}</strong></div>
+            <div class="kpi-box"><span>Daily Occupancy</span><strong>{{ occupancy_rate }}%</strong></div>
+        </div>
+    </div>
+
+    <!-- FLASH MESSAGES: Displays green (success) or red (error) alerts sent from Python -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+            <div class="alert {{ category }}">{{ message }}</div>
+        {% endfor %}
+    {% endwith %}
+
+    <!-- FILTER FORM (GET METHOD): Sends query parameters in the URL to '/' -->
+    <form class="filter-bar" method="GET" action="/">
+        <div class="filter-grid">
+            <div class="form-group">
+                <label for="filter-date">Class Date</label>
+                <input id="filter-date" type="date" name="date" value="{{ date_filter }}">
+            </div>
+            <div class="form-group">
+                <label for="filter-block">Block / Building</label>
+                <select id="filter-block" name="block" onchange="updateRoomOptions()">
+                    <option value="">All Blocks</option>
+                    {% for b in blocks %}<option value="{{ b }}" {% if block_filter == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-floor">Floor</label>
+                <select id="filter-floor" name="floor" onchange="updateRoomOptions()">
+                    <option value="">All Floors</option>
+                    {% for f in floors %}<option value="{{ f }}" {% if floor_filter == f %}selected{% endif %}>{{ f }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-room">Room / Lab</label>
+                <select id="filter-room" name="room">
+                    <option value="">All Rooms / Labs</option>
+                    {% for item in room_catalog %}<option value="{{ item.name }}" {% if room_filter == item.name %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="filter-resource">Software or Equipment</label>
+                <input id="filter-resource" type="text" name="resource" list="resources-list" placeholder="e.g., vscode, MySQL..." value="{{ resource_filter }}">
+                <datalist id="resources-list">{% for res in all_resources %}<option value="{{ res }}">{% endfor %}</datalist>
+            </div>
+            <div class="form-group">
+                <label for="filter-capacity">Minimum Capacity</label>
+                <input id="filter-capacity" type="number" name="capacity" placeholder="e.g., 30" value="{{ min_capacity }}">
+            </div>
+        </div>
+
+        <!-- QUICK WEEKDAY NAVIGATION CHIPS -->
+        <div class="weekdays-bar">
+            <span class="label-bar">Day of Week:</span>
+            {% for d in week_days_list %}
+                <a href="/?date={{ d.iso }}&block={{ block_filter }}&floor={{ floor_filter }}&room={{ room_filter }}&resource={{ resource_filter }}&capacity={{ min_capacity }}{% if only_available %}&available=1{% endif %}{% if only_booked %}&booked=1{% endif %}"
+                   class="day-chip {% if d.iso == date_filter and not weekly_view %}active{% endif %}">{{ d.short_name }} ({{ d.short_date }})</a>
+            {% endfor %}
+            <a href="/?date={{ date_filter }}&weekly_view=1&block={{ block_filter }}&floor={{ floor_filter }}&room={{ room_filter }}&resource={{ resource_filter }}&capacity={{ min_capacity }}{% if only_available %}&available=1{% endif %}{% if only_booked %}&booked=1{% endif %}"
+               class="day-chip week-view {% if weekly_view %}active{% endif %}">View Full Week (Mon to Sat)</a>
+        </div>
+
+        <div class="filter-actions">
+            <div class="checkboxes-wrapper">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="available" name="available" value="1" {% if only_available %}checked{% endif %} onchange="toggleAvailabilityFilter('available')">
+                    <label for="available" style="cursor:pointer;">Show only available rooms on this date</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="booked" name="booked" value="1" {% if only_booked %}checked{% endif %} onchange="toggleAvailabilityFilter('booked')">
+                    <label for="booked" style="cursor:pointer;">Show only booked rooms on this date</label>
+                </div>
+            </div>
+            <div class="btns-row">
+                <a href="/?date={{ date_filter }}" class="btn btn-secondary">Clear Filters</a>
+                <button type="submit" class="btn">Filter Rooms</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- WEEKLY GRID: Rendered only when weekly_view=1 -->
+    {% if weekly_view %}
+    <div class="weekly-box">
+        <h3>Weekly Room Availability & Schedule Overview (Monday to Saturday)</h3>
+        <table class="weekly-table">
+            <thead>
+                <tr>
+                    <th>Room / Block</th>
+                    {% for d in week_days_list %}<th>{{ d.short_name }} ({{ d.short_date }})</th>{% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for room in rooms %}
+                <tr>
+                    <td><strong>{{ room.name }}</strong><br><small style="color: var(--muted);">{{ room.block }} • {{ room.floor }}</small></td>
+                    {% for day_col in room.weekly_schedule %}
+                        <td>
+                            {% if room.under_maintenance %}<span class="pill-maint">Under Maintenance</span>
+                            {% elif day_col.bookings %}
+                                {% for b in day_col.bookings %}
+                                    <span class="pill-busy">{{ b.shift }}: {{ b.subject }}{% if session['role'] == 'admin' %} (ID {{ b.professor_id }}){% endif %}</span>
+                                {% endfor %}
+                            {% else %}<span class="pill-free">Available</span>{% endif %}
+                        </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- ROOM CARDS GRID: Each item in 'rooms' becomes an interactive card with a POST form -->
+    <div class="grid">
+        {% for room in rooms %}
+        {% set block_class = 'block-blue' if 'Blue' in room.block else ('block-red' if 'Red' in room.block else 'block-beige') %}
+        <div class="card {% if room.under_maintenance %}card-maintenance{% endif %}">
+            <div>
+                <div class="card-header">
+                    <div>
+                        <h2>{{ room.name }} — {{ room.block }}</h2>
+                        <div class="badges-row">
+                            <span class="badge-block {{ block_class }}">{{ room.block }}</span>
+                            <span class="badge-floor">{{ room.floor }}</span>
+                        </div>
+                    </div>
+                    {% if room.under_maintenance %}<span class="badge-status restricted">{{ room.booking_status }}</span>
+                    {% elif room.bookings|length == 0 %}<span class="badge-status free">{{ room.booking_status }}</span>
+                    {% else %}<span class="badge-status booked">{{ room.booking_status }}</span>{% endif %}
+                </div>
+
+                {% if room.under_maintenance %}
+                <div class="maint-banner"><strong>Room Restricted by IT:</strong> {{ room.maintenance_reason }}</div>
+                {% endif %}
+
+                <div class="specs">
+                    <strong>Capacity:</strong> {{ room.capacity }} seats<br>
+                    <strong>Hardware:</strong> {{ room.pc_specs }}<br>
+                    <strong>Wi-Fi / Network:</strong> {{ room.wifi }}
+                </div>
+
+                <div class="tags">{% for item in room.resources %}<span class="tag">{{ item }}</span>{% endfor %}</div>
+
+                <button type="button" class="ti-btn" onclick="openITModal('{{ room.id }}', '{{ room.name }} — {{ room.block }}')">
+                    Request Software / Report Issue to IT
+                </button>
+
+                <div class="bookings-list">
+                    <h4>Schedule on {{ current_weekday_name }} ({{ date_filter_us }})</h4>
+                    {% if room.bookings %}
+                        {% for b in room.bookings %}
+                            <div class="booking-item">
+                                <span>
+                                    {{ b.schedule_label }} — {{ b.professor_name }} (Subject: {{ b.subject }})
+                                    {% if session['role'] == 'admin' %}<span class="admin-id-tag">ID: {{ b.professor_id }}</span>{% endif %}
+                                </span>
+                                {% if b.professor_id == session['username'] or session['role'] == 'admin' %}
+                                    <form method="POST" action="/cancel_booking/{{ b.id }}" style="margin:0;">
+                                        <input type="hidden" name="date" value="{{ date_filter }}">
+                                        <input type="hidden" name="source" value="index">
+                                        <button type="submit" class="btn-cancel">Cancel</button>
+                                    </form>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div style="color: var(--success); font-weight: 600;">No classes scheduled on this day.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if room.under_maintenance %}
+                <div class="booking-box"><button type="button" class="btn-disabled" disabled>Room Unavailable (Under Maintenance)</button></div>
+            {% else %}
+                <form class="booking-box" method="POST" action="/book">
+                    <input type="hidden" name="room_id" value="{{ room.id }}">
+                    <div class="field-group">
+                        <label class="field-label">Day of Week to Book <span class="req-star">*</span></label>
+                        <select name="booking_date" class="select-booking-day" onchange="updateWeekPreview(this)" required>
+                            {% for d in week_days_list %}
+                                <option value="{{ d.iso }}" data-day="{{ d.name }}" data-short-date="{{ d.short_date }}" {% if d.iso == date_filter %}selected{% endif %}>{{ d.name }} ({{ d.short_date }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Shift & Duration (45 min/class) <span class="req-star">*</span></label>
+                        <select name="schedule_code" class="select-booking-schedule" required>
+                            <option value="">Select shift and number of classes...</option>
+                            {% for code, info in schedule_options.items() %}
+                                {% set occupied = info.shift in room.occupied_shifts %}
+                                {% set passed = code in expired_schedules %}
+                                <option value="{{ code }}" data-start-time="{{ info.start_time }}" data-base-label="{{ info.label }}" data-occupied="{{ '1' if occupied else '0' }}" {% if occupied or passed %}disabled{% endif %}>
+                                    {{ info.label }}{% if occupied %} — [Shift already booked]{% elif passed %} — [Time has passed]{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="repeat-week-box">
+                        <label class="repeat-week-label">
+                            <input type="checkbox" name="repeat_next_week" value="1" class="chk-repeat-week" onchange="updateWeekPreview(this)">
+                            Book for next week as well (2 consecutive weeks)
+                        </label>
+                        <div class="repeat-preview"></div>
+                    </div>
+                    <div class="field-group">
+                        <label class="field-label">Course / Subject Name <span class="req-star">*</span></label>
+                        <input type="text" name="subject" placeholder="e.g., Database Systems, Python Programming..." required>
+                    </div>
+                    <button type="submit" class="btn" style="width: 100%;">Confirm Booking under ID ({{ session['username'] }})</button>
+                </form>
+            {% endif %}
+        </div>
+        {% else %}
+        <div class="empty-state-card"><strong>No rooms found matching these filters.</strong></div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- HIDDEN MODALS (display: none until toggled with .open via JavaScript) -->
+<div id="modal-change-password" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-change-password')">
+    <div class="modal-card" style="max-width: 440px;">
+        <div class="modal-header"><h3>🔑 Change My Password</h3><button type="button" class="modal-close" onclick="closeModal('modal-change-password')">&times;</button></div>
+        <form method="POST" action="/change_password">
+            <input type="hidden" name="source" value="index">
+            <div class="field-group"><label class="field-label">Current Password</label><input type="password" name="current_password" required></div>
+            <div class="field-group"><label class="field-label">New Password</label><input type="password" name="new_password" minlength="4" required></div>
+            <div class="field-group"><label class="field-label">Confirm New Password</label><input type="password" name="confirm_password" minlength="4" required></div>
+            <button type="submit" class="btn" style="width: 100%; margin-top: 6px;">Save New Password</button>
+        </form>
+    </div>
+</div>
+
+<div id="modal-notifications" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-notifications')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>🔔 Notification Center & History</h3><button type="button" class="modal-close" onclick="closeModal('modal-notifications')">&times;</button></div>
+        <div class="notif-toolbar">
+            <div class="notif-tabs">
+                <button type="button" class="notif-tab active" onclick="filterNotifications('all', this)">All ({{ notifications|length }})</button>
+                <button type="button" class="notif-tab" onclick="filterNotifications('unread', this)">Unread</button>
+                <button type="button" class="notif-tab" onclick="filterNotifications('alerts', this)">Restrictions & Notices</button>
+                <button type="button" class="notif-tab" onclick="filterNotifications('bookings', this)">Bookings</button>
+            </div>
+            {% if unread_count > 0 %}<button type="button" id="btn-mark-all" class="btn-mark-all" onclick="markAllAsRead()">Mark all as read</button>{% endif %}
+        </div>
+        <div id="notifications-list-container">
+            {% for n in notifications %}
+                <div class="notif-item type-{{ n.notif_type }} {{ 'read' if n.is_read else 'unread' }}" id="notif-card-{{ n.id }}" data-type="{{ n.notif_type }}" data-read="{{ '1' if n.is_read else '0' }}">
+                    <div class="notif-top"><span class="notif-title">{{ n.title }}</span><span class="notif-time">{{ n.created_at }}</span></div>
+                    <div class="notif-msg">{{ n.message }}</div>
+                    <div class="notif-footer">
+                        <span class="notif-status-label">{% if n.is_read %}<span class="notif-tag-read">✓ Read (History)</span>{% else %}<span class="notif-tag-new">New</span>{% endif %}</span>
+                        {% if not n.is_read %}<button type="button" class="btn-read-one" onclick="markOneAsRead({{ n.id }}, this)">Mark as read</button>{% endif %}
+                    </div>
+                </div>
+            {% else %}<p style="color: var(--muted);">No notifications in your history yet.</p>{% endfor %}
+        </div>
+    </div>
+</div>
+
+<div id="modal-my-bookings" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-my-bookings')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>My Bookings ({{ session['name'] }})</h3><button type="button" class="modal-close" onclick="closeModal('modal-my-bookings')">&times;</button></div>
+        {% for mb in my_bookings %}
+            <div class="my-res-item">
+                <div><strong>{{ mb.room_name }} — {{ mb.room_block }}</strong><br><span style="font-size: 0.86rem; color: var(--primary); font-weight: 700;">{{ mb.weekday }}, {{ mb.date_us }} • {{ mb.schedule_label }}</span><br><small style="color: var(--muted);">Subject: {{ mb.subject }}</small></div>
+                <form method="POST" action="/cancel_booking/{{ mb.id }}" style="margin:0;"><input type="hidden" name="date" value="{{ date_filter }}"><input type="hidden" name="source" value="index"><button type="submit" class="btn-cancel">Cancel</button></form>
+            </div>
+        {% else %}<p style="color: var(--muted);">You do not have any scheduled bookings yet.</p>{% endfor %}
+    </div>
+</div>
+
+<div id="modal-my-tickets" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-my-tickets')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>My IT Support Tickets & Requests</h3><button type="button" class="modal-close" onclick="closeModal('modal-my-tickets')">&times;</button></div>
+        {% for mt in my_tickets %}
+            <div class="my-res-item">
+                <div><strong>{{ mt.room_name }} — {{ mt.room_block }}</strong> <small style="color: var(--muted);">• {{ mt.created_at }} ({{ mt.ticket_type }})</small><br><span style="font-size: 0.9rem; font-weight: 700;">{{ mt.title }}</span><br><small style="color: var(--muted);">{{ mt.description }}</small></div>
+                <div>{% if mt.status == 'Pending' %}<span class="status-pill-pending">Pending</span>{% else %}<span class="status-pill-resolved">Resolved</span>{% endif %}</div>
+            </div>
+        {% else %}<p style="color: var(--muted);">You have not submitted any requests to IT yet.</p>{% endfor %}
+    </div>
+</div>
+
+<div id="modal-it" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-it')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>IT Support Channel — <span id="it-room-name" style="color: var(--primary);"></span></h3><button type="button" class="modal-close" onclick="closeModal('modal-it')">&times;</button></div>
+        <form method="POST" action="/request_it">
+            <input type="hidden" name="room_id" id="it-room-id">
+            <input type="hidden" name="return_date" value="{{ date_filter }}">
+            <div class="field-group"><label class="field-label">Request Type</label><select name="ticket_type" required><option value="Software Installation">Software Installation</option><option value="Technical Issue">Technical Issue</option></select></div>
+            <div class="field-group"><label class="field-label">Software or Issue Summary</label><input type="text" name="title" required></div>
+            <div class="field-group"><label class="field-label">Details for the IT Team</label><textarea name="description" rows="3" required></textarea></div>
+            <button type="submit" class="btn" style="width:100%;">Submit Request to IT</button>
+        </form>
+    </div>
+</div>
+
+<!-- JAVASCRIPT: Python->JS Data Bridge and Client-Side Interactivity -->
+<script>
+    // Jinja2 |tojson filter safely serializes Python lists/strings into JavaScript objects
+    const ROOM_CATALOG = {{ room_catalog | tojson }};
+    const INITIAL_SELECTED_ROOM = {{ room_filter | tojson }};
+    const CURRENT_FILTER_DATE = {{ date_filter | tojson }};
+
+    // Syncs button text with the active data-theme attribute on the <html> tag
+    function updateThemeButton() {
+        const btn = document.getElementById("btn-theme");
+        if (!btn) return;
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+    }
+
+    // Toggles light/dark mode and persists user preference in localStorage
+    function toggleTheme() {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const newTheme = isDark ? "light" : "dark";
+        if (newTheme === "dark") {
+            document.documentElement.setAttribute("data-theme", "dark");
+        } else {
+            document.documentElement.removeAttribute("data-theme");
+        }
+        localStorage.setItem("room_system_theme", newTheme);
+        updateThemeButton();
+    }
+
+    // Ensures "only available" and "only booked" checkboxes are mutually exclusive
+    function toggleAvailabilityFilter(source) {
+        const chkAvailable = document.getElementById("available");
+        const chkBooked = document.getElementById("booked");
+        if (source === "available" && chkAvailable.checked) chkBooked.checked = false;
+        else if (source === "booked" && chkBooked.checked) chkAvailable.checked = false;
+    }
+
+    // Dynamically filters the Room <select> dropdown when Block or Floor changes
+    function updateRoomOptions(keepSelection = false) {
+        const selectedBlock = document.getElementById("filter-block").value;
+        const selectedFloor = document.getElementById("filter-floor").value;
+        const roomSelect = document.getElementById("filter-room");
+        const currentValue = keepSelection ? INITIAL_SELECTED_ROOM : roomSelect.value;
+
+        const filteredNames = [];
+        const seen = new Set();
+
+        for (const item of ROOM_CATALOG) {
+            if (selectedBlock && item.block !== selectedBlock) continue;
+            if (selectedFloor && item.floor !== selectedFloor) continue;
+            if (!seen.has(item.name)) {
+                seen.add(item.name);
+                filteredNames.push(item.name);
+            }
+        }
+
+        roomSelect.innerHTML = '<option value="">All Rooms / Labs</option>';
+        for (const name of filteredNames) {
+            const opt = document.createElement("option");
+            opt.value = name;
+            opt.textContent = name;
+            if (name === currentValue) opt.selected = true;
+            roomSelect.appendChild(opt);
+        }
+    }
+
+    // Adds +7 days to display a preview when the recurring booking checkbox is checked
+    function addSevenDays(isoStr) {
+        const [year, month, day] = isoStr.split("-").map(Number);
+        const dt = new Date(year, month - 1, day);
+        dt.setDate(dt.getDate() + 7);
+        return `${String(dt.getMonth() + 1).padStart(2, "0")}/${String(dt.getDate()).padStart(2, "0")}`;
+    }
+
+    // Client-side mirror of Python's has_schedule_passed(): disables expired shifts when switching weekdays on a card
+    function hasSchedulePassedJS(isoStr, startTimeStr) {
+        const now = new Date();
+        const [year, month, day] = isoStr.split("-").map(Number);
+        const [hour, minute] = startTimeStr.split(":").map(Number);
+        const shiftStart = new Date(year, month - 1, day, hour, minute, 0, 0);
+        return now >= shiftStart;
+    }
+
+    function updateScheduleOptions(form) {
+        const daySelect = form.querySelector(".select-booking-day");
+        const scheduleSelect = form.querySelector(".select-booking-schedule");
+        if (!daySelect || !scheduleSelect) return;
+
+        const selectedIso = daySelect.value;
+
+        for (const opt of scheduleSelect.options) {
+            if (!opt.value) continue;
+            const startTime = opt.getAttribute("data-start-time");
+            const baseLabel = opt.getAttribute("data-base-label");
+            const occupiedOnFilterDate = opt.getAttribute("data-occupied") === "1" && selectedIso === CURRENT_FILTER_DATE;
+            const passed = hasSchedulePassedJS(selectedIso, startTime);
+
+            if (occupiedOnFilterDate) {
+                opt.disabled = true;
+                opt.textContent = `${baseLabel} — [Shift already booked]`;
+            } else if (passed) {
+                opt.disabled = true;
+                opt.textContent = `${baseLabel} — [Time has passed]`;
+            } else {
+                opt.disabled = false;
+                opt.textContent = baseLabel;
+            }
+        }
+
+        if (scheduleSelect.selectedOptions.length > 0 && scheduleSelect.selectedOptions[0].disabled) {
+            scheduleSelect.value = "";
+        }
+    }
+
+    function updateWeekPreview(element) {
+        const form = element.closest("form");
+        if (!form) return;
+        const daySelect = form.querySelector(".select-booking-day");
+        const checkbox = form.querySelector(".chk-repeat-week");
+        const preview = form.querySelector(".repeat-preview");
+
+        const opt = daySelect.options[daySelect.selectedIndex];
+        const dayName = opt.getAttribute("data-day");
+        const date1 = opt.getAttribute("data-short-date");
+        const date2 = addSevenDays(opt.value);
+
+        preview.textContent = checkbox.checked
+            ? `Booking 2 weeks: ${dayName} (${date1}) and next ${dayName} (${date2})`
+            : `Single day only: ${dayName} (${date1})`;
+
+        updateScheduleOptions(form);
+    }
+
+    // Generic modal open/close helpers
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function closeIfClickedOutside(event, id) { if (event.target.id === id) closeModal(id); }
+
+    // Populates hidden fields in the IT ticket modal with the clicked card's room details
+    function openITModal(roomId, roomName) {
+        document.getElementById("it-room-id").value = roomId;
+        document.getElementById("it-room-name").textContent = roomName;
+        openModal("modal-it");
+    }
+
+    // Recalculates the red unread notification badge count in the top navbar
+    function updateNotificationCounter() {
+        const unread = document.querySelectorAll('.notif-item[data-read="0"]').length;
+        const badge = document.getElementById("notif-badge-count");
+        const notifBtn = document.getElementById("btn-notifications");
+        const markAllBtn = document.getElementById("btn-mark-all");
+        const urgentBanner = document.getElementById("banner-urgent-restriction");
+
+        if (badge) {
+            badge.style.display = unread > 0 ? "inline-block" : "none";
+            badge.textContent = unread;
+        }
+
+        const unreadRestrictions = document.querySelectorAll('.notif-item[data-read="0"][data-type="maintenance"]').length;
+        if (unreadRestrictions === 0) {
+            if (notifBtn) notifBtn.classList.remove("has-restriction");
+            if (urgentBanner) urgentBanner.style.display = "none";
+        }
+        if (unread === 0 && markAllBtn) markAllBtn.style.display = "none";
+    }
+
+    // Asynchronous AJAX request (fetch) to mark 1 notification as read in SQLite without page reload
+    function markOneAsRead(notifId, btnElem) {
+        fetch(`/notifications/mark_read/${notifId}`, { method: "POST" })
+            .then(r => r.json())
+            .then(() => {
+                const card = document.getElementById(`notif-card-${notifId}`);
+                if (card) {
+                    card.classList.replace("unread", "read");
+                    card.setAttribute("data-read", "1");
+                    const statusLabel = card.querySelector(".notif-status-label");
+                    if (statusLabel) statusLabel.innerHTML = '<span class="notif-tag-read">✓ Read (History)</span>';
+                }
+                if (btnElem) btnElem.remove();
+                updateNotificationCounter();
+            });
+    }
+
+    function markAllAsRead() {
+        fetch("/notifications/mark_all_read", { method: "POST" })
+            .then(r => r.json())
+            .then(() => {
+                document.querySelectorAll('.notif-item[data-read="0"]').forEach(card => {
+                    card.classList.replace("unread", "read");
+                    card.setAttribute("data-read", "1");
+                    const statusLabel = card.querySelector(".notif-status-label");
+                    if (statusLabel) statusLabel.innerHTML = '<span class="notif-tag-read">✓ Read (History)</span>';
+                    const btn = card.querySelector(".btn-read-one");
+                    if (btn) btn.remove();
+                });
+                updateNotificationCounter();
+            });
+    }
+
+    // Filters notification modal tabs using data-type and data-read attributes
+    function filterNotifications(filter, tabBtn) {
+        document.querySelectorAll(".notif-tab").forEach(t => t.classList.remove("active"));
+        if (tabBtn) tabBtn.classList.add("active");
+
+        document.querySelectorAll(".notif-item").forEach(card => {
+            const isRead = card.getAttribute("data-read");
+            const type = card.getAttribute("data-type");
+            let show = true;
+            if (filter === "unread") show = (isRead === "0");
+            else if (filter === "alerts") show = (type === "maintenance" || type === "admin_notice");
+            else if (filter === "bookings") show = (type === "booking_success" || type === "booking_error");
+            card.style.display = show ? "block" : "none";
+        });
+    }
+
+    // Runs once the HTML DOM finishes loading in the browser
+    document.addEventListener("DOMContentLoaded", () => {
+        updateThemeButton();
+        updateRoomOptions(true);
+        document.querySelectorAll(".select-booking-day").forEach(sel => updateWeekPreview(sel));
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Classroom & Lab Booking System</title>
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem("room_system_theme");
+            if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.documentElement.setAttribute("data-theme", "dark");
+            }
+        })();
+    </script>
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --card-alt: #f8fafc;
+            --input-bg: #ffffff;
+            --primary: #1d4ed8;
+            --primary-hover: #1e40af;
+            --danger: #b91c1c;
+            --danger-bg: #fee2e2;
+            --text: #1e293b;
+            --text-strong: #0f172a;
+            --muted: #475569;
+            --border: #cbd5e1;
+            --border-card: #e2e8f0;
+            color-scheme: light;
+        }
+
+        [data-theme="dark"] {
+            --bg: #0b1120;
+            --card: #111827;
+            --card-alt: #1e293b;
+            --input-bg: #0f172a;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --danger: #f87171;
+            --danger-bg: rgba(185, 28, 28, 0.24);
+            --text: #e2e8f0;
+            --text-strong: #f8fafc;
+            --muted: #94a3b8;
+            --border: #334155;
+            --border-card: #1e293b;
+            color-scheme: dark;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; position: relative; transition: background-color 0.2s, color 0.2s; }
+
+        .theme-corner-btn { position: fixed; top: 18px; right: 18px; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+        .theme-corner-btn:hover { opacity: 0.85; }
+
+        .login-card { background: var(--card); border: 1px solid var(--border-card); border-radius: 14px; padding: 32px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
+        .login-card h1 { margin: 0 0 6px 0; font-size: 1.5rem; color: var(--text-strong); text-align: center; }
+        .login-card p.subtitle { margin: 0 0 22px 0; font-size: 0.9rem; color: var(--muted); text-align: center; }
+
+        .alert { padding: 11px 14px; border-radius: 8px; margin-bottom: 16px; font-weight: 600; font-size: 0.88rem; }
+        .alert.error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; }
+        [data-theme="dark"] .alert.error { border-color: #991b1b; }
+
+        .field { margin-bottom: 14px; }
+        label { display: block; font-size: 0.84rem; font-weight: 700; margin-bottom: 6px; color: var(--text); }
+        input { width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: var(--input-bg); color: var(--text); }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2); }
+
+        .btn { width: 100%; background: var(--primary); color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 700; font-size: 0.96rem; cursor: pointer; margin-top: 6px; }
+        .btn:hover { background: var(--primary-hover); }
+
+        .demo-box { margin-top: 20px; padding: 12px 14px; background: var(--card-alt); border: 1px solid var(--border); border-radius: 8px; font-size: 0.82rem; color: var(--muted); line-height: 1.55; }
+        .demo-box strong { color: var(--text-strong); }
+    </style>
+</head>
+<body>
+    <button type="button" class="theme-corner-btn" id="btn-theme" onclick="toggleTheme()">
+        🌙 Dark Mode
+    </button>
+
+    <div class="login-card">
+        <h1>Room Booking</h1>
+        <p class="subtitle">Academic & Administrative Portal Access</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert {{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        <form method="POST" action="/login">
+            <div class="field">
+                <label for="username">Faculty ID (Professor) or Username (Admin)</label>
+                <input id="username" type="text" name="username" placeholder="e.g., 12345 or admin" required autofocus>
+            </div>
+            <div class="field">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" placeholder="Enter your password" required>
+            </div>
+            <button type="submit" class="btn">Sign In</button>
+        </form>
+
+        <div class="demo-box">
+            <strong>Default demo accounts:</strong><br>
+            • Professor: <code>12345</code> / Password: <code>prof123</code><br>
+            • Professor: <code>67890</code> / Password: <code>prof123</code><br>
+            • Administrator: <code>admin</code> / Password: <code>admin123</code>
+        </div>
+    </div>
+
+    <script>
+        function updateThemeButton() {
+            const btn = document.getElementById("btn-theme");
+            if (!btn) return;
+            const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+            btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+            const newTheme = isDark ? "light" : "dark";
+            if (newTheme === "dark") {
+                document.documentElement.setAttribute("data-theme", "dark");
+            } else {
+                document.documentElement.removeAttribute("data-theme");
+            }
+            localStorage.setItem("room_system_theme", newTheme);
+            updateThemeButton();
+        }
+
+        document.addEventListener("DOMContentLoaded", updateThemeButton);
+    </script>
+</body>
+</html>

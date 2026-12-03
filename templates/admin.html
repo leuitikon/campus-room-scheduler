@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Room & IT Management</title>
+    <!-- Applies Dark Mode before first paint if saved in localStorage -->
+    <script>
+        (function() {
+            const savedTheme = localStorage.getItem("room_system_theme");
+            if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+                document.documentElement.setAttribute("data-theme", "dark");
+            }
+        })();
+    </script>
+    <style>
+        :root {
+            --bg: #f4f6f9; --card: #ffffff; --card-alt: #f8fafc; --input-bg: #ffffff;
+            --primary: #1d4ed8; --primary-hover: #1e40af;
+            --success: #15803d; --success-bg: #dcfce7;
+            --danger: #b91c1c; --danger-bg: #fee2e2;
+            --warn: #b45309; --warn-bg: #fef3c7;
+            --text: #1e293b; --text-strong: #0f172a; --muted: #475569;
+            --border: #cbd5e1; --border-card: #e2e8f0;
+            --shadow: 0 2px 6px rgba(0,0,0,0.04);
+            color-scheme: light;
+        }
+        [data-theme="dark"] {
+            --bg: #0b1120; --card: #111827; --card-alt: #1e293b; --input-bg: #0f172a;
+            --primary: #3b82f6; --primary-hover: #2563eb;
+            --success: #4ade80; --success-bg: rgba(21,128,61,0.22);
+            --danger: #f87171; --danger-bg: rgba(185,28,28,0.24);
+            --warn: #fbbf24; --warn-bg: rgba(217,119,6,0.25);
+            --text: #e2e8f0; --text-strong: #f8fafc; --muted: #94a3b8;
+            --border: #334155; --border-card: #1e293b;
+            --shadow: 0 4px 12px rgba(0,0,0,0.35);
+            color-scheme: dark;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; transition: background-color 0.2s, color 0.2s; }
+        .container { max-width: 1320px; margin: 0 auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 14px 20px; border-radius: 10px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; border: 1px solid #1e293b; }
+        .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .topbar a, .topbar button.nav-btn { color: #fff; text-decoration: none; font-size: 0.86rem; padding: 8px 13px; border-radius: 7px; background: rgba(255,255,255,0.14); font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+        .topbar a.btn-excel { background: #15803d; }
+        .topbar a.btn-portal { background: #2563eb; }
+        .alert { padding: 14px 18px; border-radius: 8px; margin-bottom: 18px; font-weight: 600; font-size: 0.94rem; }
+        .alert.success { background: var(--success-bg); color: var(--success); border: 1px solid #86efac; }
+        .alert.error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fca5a5; }
+        .section-card { background: var(--card); border-radius: 12px; border: 1px solid var(--border-card); padding: 20px; margin-bottom: 22px; box-shadow: var(--shadow); }
+        .section-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid var(--border-card); padding-bottom: 12px; margin-bottom: 16px; }
+        .section-header h2 { margin: 0; font-size: 1.2rem; color: var(--text-strong); }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+        .field-group { margin-bottom: 11px; }
+        .field-label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: var(--text); }
+        input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="file"], select, textarea {
+            width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.89rem; background: var(--input-bg); color: var(--text);
+        }
+        .btn { background: var(--primary); color: #fff; border: none; padding: 9px 16px; border-radius: 7px; font-weight: 700; font-size: 0.88rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+        .btn-success { background: #15803d; }
+        .btn-warn { background: #b45309; }
+        .btn-danger { background: #b91c1c; }
+        .btn-secondary { background: var(--card-alt); color: var(--text); border: 1px solid var(--border); }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
+        .kpi-card { background: var(--card-alt); border: 1px solid var(--border); border-radius: 9px; padding: 12px 14px; }
+        .kpi-card span { display: block; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+        .kpi-card strong { font-size: 1.35rem; color: var(--primary); }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        th, td { border-bottom: 1px solid var(--border-card); padding: 9px 10px; text-align: left; vertical-align: middle; }
+        th { background: var(--card-alt); color: var(--text-strong); font-weight: 700; }
+        .pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; }
+        .pill-ok { background: var(--success-bg); color: var(--success); }
+        .pill-warn { background: var(--warn-bg); color: var(--warn); }
+        .pill-danger { background: var(--danger-bg); color: var(--danger); }
+        .pill-info { background: #dbeafe; color: #1e40af; }
+        [data-theme="dark"] .pill-info { background: rgba(37,99,235,0.25); color: #93c5fd; }
+        .import-box { background: var(--card-alt); border: 1px dashed var(--border); border-radius: 10px; padding: 15px; }
+        .template-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .tag-resource { display: inline-flex; align-items: center; gap: 5px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 6px; font-size: 0.77rem; font-weight: 600; margin: 2px; }
+        [data-theme="dark"] .tag-resource { background: rgba(59,130,246,0.18); color: #93c5fd; border-color: #1d4ed8; }
+        .tag-resource button { background: none; border: none; color: inherit; font-weight: 800; cursor: pointer; padding: 0 2px; }
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.72); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+        .modal-overlay.open { display: flex; }
+        .modal-card { background: var(--card); color: var(--text); width: 100%; max-width: 560px; border-radius: 14px; padding: 24px; box-shadow: 0 20px 35px rgba(0,0,0,0.45); max-height: 88vh; overflow-y: auto; border: 1px solid var(--border); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-card); padding-bottom: 12px; margin-bottom: 14px; }
+        .modal-close { background: var(--card-alt); border: 1px solid var(--border); font-size: 1.2rem; font-weight: bold; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; color: var(--text); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- ADMIN TOPBAR: Shortcut for direct Excel download, password change, and returning to faculty view -->
+    <div class="topbar">
+        <div><strong>Admin Panel</strong> • {{ session['name'] }} ({{ session['username'] }})</div>
+        <div class="topbar-actions">
+            <button type="button" class="nav-btn" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
+            <a href="/admin/export_report" class="btn-excel">📊 Export Excel (.xlsx)</a>
+            <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
+            <a href="/" class="btn-portal">🏫 Room Search / Booking</a>
+            <a href="/logout">Logout</a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}
+    {% endwith %}
+
+    <!-- SECTION 1: BULK UPLOAD (enctype="multipart/form-data" is required in HTML to upload files) -->
+    <div class="section-card">
+        <div class="section-header">
+            <h2>📥 Bulk Import (Excel .xlsx or .csv)</h2>
+            <div class="template-links">
+                <a href="/admin/import_template/users" class="btn btn-sm btn-secondary">⬇️ Download Users Template (.xlsx)</a>
+                <a href="/admin/import_template/rooms" class="btn btn-sm btn-secondary">⬇️ Download Rooms Template (.xlsx)</a>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="import-box">
+                <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Professors / Users</h3>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>username</strong>, <strong>password</strong>, and <strong>role</strong>.</p>
+                <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
+                    <input type="hidden" name="import_type" value="users">
+                    <div class="field-group"><input type="file" name="file" accept=".xlsx,.csv" required></div>
+                    <button type="submit" class="btn btn-success">Import Users Spreadsheet</button>
+                </form>
+            </div>
+            <div class="import-box">
+                <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Rooms / Laboratories</h3>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>block</strong>, <strong>capacity</strong>, <strong>pc_specs</strong>, <strong>wifi</strong>, and <strong>resources</strong>.</p>
+                <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
+                    <input type="hidden" name="import_type" value="rooms">
+                    <div class="field-group"><input type="file" name="file" accept=".xlsx,.csv" required></div>
+                    <button type="submit" class="btn btn-success">Import Rooms Spreadsheet</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- SECTION 2: ANALYTICS (Consumes the 'analytics' dictionary computed in /admin) -->
+    <div class="section-card">
+        <div class="section-header">
+            <h2>📈 Room Utilization & Idleness Metrics</h2>
+            <small style="color:var(--muted);">{{ analytics.analysis_filter_desc }}</small>
+        </div>
+        <form method="GET" action="/admin" class="grid-3" style="margin-bottom:16px; align-items:end;">
+            <input type="hidden" name="date" value="{{ date_filter }}">
+            <div class="field-group" style="margin:0;"><label class="field-label">Shift</label>
+                <select name="analysis_shift"><option value="">All Shifts</option><option value="Morning" {% if analysis_shift == 'Morning' %}selected{% endif %}>Morning</option><option value="Afternoon" {% if analysis_shift == 'Afternoon' %}selected{% endif %}>Afternoon</option><option value="Evening" {% if analysis_shift == 'Evening' %}selected{% endif %}>Evening</option></select>
+            </div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Block</label>
+                <select name="analysis_block"><option value="">All Blocks</option>{% for b in blocks %}<option value="{{ b }}" {% if analysis_block == b %}selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+            </div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Floor</label>
+                <select name="analysis_floor"><option value="">All Floors</option>{% for f in floors %}<option value="{{ f }}" {% if analysis_floor == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+            </div>
+            <div><button type="submit" class="btn">Update Analytics</button></div>
+        </form>
+        <div class="kpi-grid">
+            <div class="kpi-card"><span>Bookings in Scope</span><strong>{{ analytics.total_scoped_bookings }}</strong></div>
+            <div class="kpi-card"><span>Utilized Rooms</span><strong>{{ analytics.used_rooms_count }} ({{ analytics.used_rooms_pct }}%)</strong></div>
+            <div class="kpi-card"><span>Idle Rooms</span><strong>{{ analytics.unused_rooms_count }} ({{ analytics.idle_rooms_pct }}%)</strong></div>
+            <div class="kpi-card"><span>Least Used Shift</span><strong>{{ analytics.least_used_shift[0] }} ({{ analytics.least_used_shift[1] }})</strong></div>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Room</th><th>Block / Floor</th><th>Bookings</th><th>Share %</th><th>Classification</th></tr></thead>
+                <tbody>
+                    {% for item in analytics.scoped_ranking %}
+                    <tr>
+                        <td><strong>{{ item.name }}</strong></td><td>{{ item.block }} • {{ item.floor }}</td><td>{{ item.booking_count }}</td><td>{{ item.selection_pct }}%</td>
+                        <td>{% if item.category_slug == 'top' %}<span class="pill pill-ok">{{ item.category }}</span>{% elif item.category_slug == 'zero' %}<span class="pill pill-danger">{{ item.category }}</span>{% else %}<span class="pill pill-info">{{ item.category }}</span>{% endif %}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECTION 3: DAILY BOOKINGS AND IT TICKET QUEUE -->
+    <div class="grid-2">
+        <div class="section-card">
+            <div class="section-header">
+                <h2>📅 Daily Bookings</h2>
+                <form method="GET" action="/admin" style="display:flex; gap:8px; align-items:center;"><input type="date" name="date" value="{{ date_filter }}" style="width:auto;"><button type="submit" class="btn btn-sm">View Date</button></form>
+            </div>
+            {% if bookings %}
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Room</th><th>Schedule</th><th>Professor</th><th>Subject</th><th>Action</th></tr></thead>
+                        <tbody>
+                            {% for b in bookings %}
+                            <tr>
+                                <td><strong>{{ b.room_name }}</strong><br><small>{{ b.room_block }}</small></td><td>{{ b.schedule_label }}</td><td>{{ b.professor_name }}<br><small>ID {{ b.professor_id }}</small></td><td>{{ b.subject }}</td>
+                                <td><form method="POST" action="/cancel_booking/{{ b.id }}" style="margin:0;"><input type="hidden" name="date" value="{{ date_filter }}"><input type="hidden" name="source" value="admin"><button type="submit" class="btn btn-sm btn-danger">Cancel</button></form></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}<p style="color:var(--muted);">No bookings recorded for this date.</p>{% endif %}
+        </div>
+
+        <div class="section-card">
+            <div class="section-header"><h2>🛠️ IT Support Tickets & Requests ({{ it_tickets|length }})</h2></div>
+            {% if it_tickets %}
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Room / Date</th><th>Request</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            {% for t in it_tickets %}
+                            <tr>
+                                <td><strong>{{ t.room_name }}</strong> ({{ t.room_block }})<br><small>{{ t.created_at }} • {{ t.professor_name }}</small></td>
+                                <td><strong>[{{ t.ticket_type }}] {{ t.title }}</strong><br><small>{{ t.description }}</small></td>
+                                <td>{% if t.status == 'Pending' %}<span class="pill pill-warn">Pending</span>{% else %}<span class="pill pill-ok">Resolved</span>{% endif %}</td>
+                                <td style="white-space:nowrap;">
+                                    {% if t.status == 'Pending' %}<form method="POST" action="/admin/ticket_status/{{ t.id }}" style="display:inline;"><input type="hidden" name="action" value="resolve"><button type="submit" class="btn btn-sm btn-success">Resolve</button></form>{% endif %}
+                                    <form method="POST" action="/admin/ticket_status/{{ t.id }}" style="display:inline;"><input type="hidden" name="action" value="delete"><button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}<p style="color:var(--muted);">No open technical tickets.</p>{% endif %}
+        </div>
+    </div>
+
+    <!-- SECTION 4: ROOM CRUD, SOFTWARE MANAGEMENT, AND MAINTENANCE RESTRICTION -->
+    <div class="section-card">
+        <div class="section-header"><h2>🏫 Room & Laboratory Management ({{ rooms|length }})</h2></div>
+        <form method="POST" action="/admin/new_room" class="grid-3" style="margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--border-card); align-items:end;">
+            <div class="field-group" style="margin:0;"><label class="field-label">Room Name</label><input type="text" name="name" placeholder="e.g., Lab 104" required></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Block</label><select name="block" required>{% for b in blocks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Capacity</label><input type="number" name="capacity" placeholder="e.g., 35" required></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Hardware / PCs</label><input type="text" name="pc_specs" required></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Wi-Fi / Network</label><input type="text" name="wifi" required></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Software (comma-separated)</label><input type="text" name="resources" placeholder="VS Code, MySQL"></div>
+            <div><button type="submit" class="btn">+ Add Room</button></div>
+        </form>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Room / Block</th><th>Specs</th><th>Software & Resources</th><th>Maintenance</th><th>Actions</th></tr></thead>
+                <tbody>
+                    {% for r in rooms %}
+                    <tr>
+                        <td><strong>{{ r.name }}</strong><br><small>{{ r.block }} • {{ r.floor }}</small></td>
+                        <td>Cap.: <strong>{{ r.capacity }}</strong><br><small>{{ r.pc_specs }} | {{ r.wifi }}</small></td>
+                        <td>
+                            <div style="margin-bottom:6px;">
+                                {% for res in r.resources %}
+                                    <span class="tag-resource">{{ res }}<form method="POST" action="/admin/remove_resource/{{ r.id }}" style="display:inline; margin:0;"><input type="hidden" name="item" value="{{ res }}"><button type="submit">&times;</button></form></span>
+                                {% endfor %}
+                            </div>
+                            <form method="POST" action="/admin/add_resource/{{ r.id }}" style="display:flex; gap:5px; max-width:250px;"><input type="text" name="new_item" placeholder="New resource..." style="padding:4px 8px; font-size:0.8rem;" required><button type="submit" class="btn btn-sm">+</button></form>
+                        </td>
+                        <td>
+                            {% if r.under_maintenance %}
+                                <span class="pill pill-danger">Restricted</span><br><small>{{ r.maintenance_reason }}</small>
+                                <form method="POST" action="/admin/room_maintenance/{{ r.id }}" style="margin-top:6px;"><input type="hidden" name="action" value="release"><button type="submit" class="btn btn-sm btn-success">Release Room</button></form>
+                            {% else %}
+                                <form method="POST" action="/admin/room_maintenance/{{ r.id }}" style="display:flex; gap:5px; flex-wrap:wrap;"><input type="hidden" name="action" value="restrict"><input type="text" name="maintenance_reason" placeholder="Restriction reason..." style="padding:4px 8px; font-size:0.8rem; max-width:170px;"><button type="submit" class="btn btn-sm btn-warn">Restrict</button></form>
+                            {% endif %}
+                        </td>
+                        <td style="white-space:nowrap;">
+                            <button type="button" class="btn btn-sm" onclick="openEditRoom({{ r.id }}, {{ r.name|tojson }}, {{ r.block|tojson }}, {{ r.capacity }}, {{ r.pc_specs|tojson }}, {{ r.wifi|tojson }})">Edit</button>
+                            <form method="POST" action="/admin/delete_room/{{ r.id }}" style="display:inline;" onsubmit="return confirm('Delete this room and all its bookings?');"><button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECTION 5: REGISTERED USERS AND BROADCAST ALERTS -->
+    <div class="grid-2">
+        <div class="section-card">
+            <div class="section-header"><h2>👥 Registered Users ({{ users|length }})</h2></div>
+            <form method="POST" action="/admin/new_user" class="grid-2" style="gap:10px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-card);">
+                <input type="text" name="name" placeholder="Full name" required>
+                <input type="text" name="username" placeholder="Faculty ID / Username" required>
+                <input type="password" name="password" placeholder="Initial password" required>
+                <select name="role"><option value="professor">Professor</option><option value="admin">Administrator</option></select>
+                <button type="submit" class="btn" style="grid-column: 1 / -1;">+ Add User</button>
+            </form>
+            <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
+                <table>
+                    <thead><tr><th>Name</th><th>ID / Username</th><th>Role</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td><strong>{{ u.name }}</strong></td><td>{{ u.username }}</td>
+                            <td>{% if u.role == 'admin' %}<span class="pill pill-info">Admin</span>{% else %}<span class="pill pill-ok">Professor</span>{% endif %}</td>
+                            <td>{% if u.username != 'admin' and u.id != session['user_id'] %}<form method="POST" action="/admin/delete_user/{{ u.id }}" style="margin:0;"><button type="submit" class="btn btn-sm btn-danger">Remove</button></form>{% else %}<small style="color:var(--muted);">Protected</small>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="section-card">
+            <div class="section-header"><h2>📢 Send Announcement / Alert</h2></div>
+            <form method="POST" action="/admin/send_alert">
+                <div class="field-group"><label class="field-label">Recipient</label><select name="recipient"><option value="ALL">All Professors</option>{% for p in professors %}<option value="{{ p.username }}">{{ p.name }} (ID {{ p.username }})</option>{% endfor %}</select></div>
+                <div class="field-group"><label class="field-label">Alert Title</label><input type="text" name="title" required></div>
+                <div class="field-group"><label class="field-label">Message</label><textarea name="message" rows="3" required></textarea></div>
+                <button type="submit" class="btn" style="width:100%;">Send Alert</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- SECTION 6: SYSTEM AUDIT LOGS (With real-time JavaScript search filter) -->
+    <div class="section-card">
+        <div class="section-header">
+            <h2>🛡️ System Audit Trail Logs ({{ audit_logs|length }})</h2>
+            <input type="text" id="audit-filter" placeholder="Filter logs by actor, category, or details..." onkeyup="filterAuditLogs()" style="max-width: 340px;">
+        </div>
+        {% if audit_logs %}
+            <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
+                <table id="audit-table">
+                    <thead><tr><th>Timestamp</th><th>Actor</th><th>Category</th><th>Action</th><th>Details</th></tr></thead>
+                    <tbody>
+                        {% for log in audit_logs %}
+                        <tr>
+                            <td style="white-space:nowrap;">{{ log.timestamp }}</td>
+                            <td><strong>{{ log.actor_name }}</strong><br><small>{{ log.actor_username }}</small></td>
+                            <td><span class="pill pill-info">{{ log.category }}</span></td>
+                            <td><strong>{{ log.action }}</strong></td>
+                            <td>{{ log.details }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}<p style="color:var(--muted);">No administrative actions recorded yet.</p>{% endif %}
+    </div>
+</div>
+
+<!-- EDIT ROOM AND CHANGE PASSWORD MODALS -->
+<div id="modal-edit-room" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-edit-room')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>Edit Room</h3><button type="button" class="modal-close" onclick="closeModal('modal-edit-room')">&times;</button></div>
+        <form id="form-edit-room" method="POST">
+            <div class="field-group"><label class="field-label">Room Name</label><input type="text" name="name" id="edit-room-name" required></div>
+            <div class="field-group"><label class="field-label">Block</label><select name="block" id="edit-room-block" required>{% for b in blocks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></div>
+            <div class="field-group"><label class="field-label">Capacity</label><input type="number" name="capacity" id="edit-room-capacity" required></div>
+            <div class="field-group"><label class="field-label">Hardware / PCs</label><input type="text" name="pc_specs" id="edit-room-hw" required></div>
+            <div class="field-group"><label class="field-label">Wi-Fi / Network</label><input type="text" name="wifi" id="edit-room-wifi" required></div>
+            <button type="submit" class="btn" style="width:100%;">Save Changes</button>
+        </form>
+    </div>
+</div>
+
+<div id="modal-change-password" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-change-password')">
+    <div class="modal-card" style="max-width: 440px;">
+        <div class="modal-header"><h3>🔑 Change My Password</h3><button type="button" class="modal-close" onclick="closeModal('modal-change-password')">&times;</button></div>
+        <form method="POST" action="/change_password">
+            <input type="hidden" name="source" value="admin">
+            <div class="field-group"><label class="field-label">Current Password</label><input type="password" name="current_password" required></div>
+            <div class="field-group"><label class="field-label">New Password</label><input type="password" name="new_password" minlength="4" required></div>
+            <div class="field-group"><label class="field-label">Confirm New Password</label><input type="password" name="confirm_password" minlength="4" required></div>
+            <button type="submit" class="btn" style="width: 100%; margin-top: 6px;">Save New Password</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    function updateThemeButton() {
+        const btn = document.getElementById("btn-theme");
+        if (!btn) return;
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+    }
+    function toggleTheme() {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const newTheme = isDark ? "light" : "dark";
+        if (newTheme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+        else document.documentElement.removeAttribute("data-theme");
+        localStorage.setItem("room_system_theme", newTheme);
+        updateThemeButton();
+    }
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function closeIfClickedOutside(event, id) { if (event.target.id === id) closeModal(id); }
+
+    // Populates the edit modal with the selected room's current values from the table
+    function openEditRoom(id, name, block, capacity, hw, wifi) {
+        document.getElementById("form-edit-room").action = `/admin/edit_room/${id}`;
+        document.getElementById("edit-room-name").value = name;
+        document.getElementById("edit-room-block").value = block;
+        document.getElementById("edit-room-capacity").value = capacity;
+        document.getElementById("edit-room-hw").value = hw;
+        document.getElementById("edit-room-wifi").value = wifi;
+        openModal("modal-edit-room");
+    }
+
+    // Filters audit log table rows in real time without hitting the server
+    function filterAuditLogs() {
+        const term = document.getElementById("audit-filter").value.toLowerCase();
+        document.querySelectorAll("#audit-table tbody tr").forEach(tr => {
+            tr.style.display = tr.textContent.toLowerCase().includes(term) ? "" : "none";
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", updateThemeButton);
+</script>
+</body>
+</html>
