@@ -8,10 +8,13 @@ Web system built for my university to manage classroom and lab bookings without 
 ![Login Screen](docs/login_image.png)
 
 **Professor Portal**
-![Professor Dashboard](docs/teacher_image.png)
+![Professor Dashboard](docs/professor_image_1.png)
 
 **Admin / IT Panel**
-![Admin Dashboard](docs/admin_image.png)
+![Admin Dashboard](docs/admin_image_1.png)
+![Admin Dashboard](docs/admin_image_2.png)
+![Admin Dashboard](docs/admin_image_3.png)
+
 
 ## Features
 
