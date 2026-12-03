@@ -43,14 +43,16 @@ Web system built for my university to manage classroom and lab bookings without 
 
 ### How to Run
 
-```bash
-git clone [https://github.com/leuitikon/campus-room-scheduler.git](https://github.com/leuitikon/campus-room-scheduler.git)
-cd campus-room-scheduler
-python -m venv .venv
-.venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
+1. **Download the project:**
+   * Click the green **`<> Code`** button at the top of this page and select **`Download ZIP`**, then extract the folder (or run `git clone https://github.com/leuitikon/campus-room-scheduler.git`).
+2. **Open a terminal inside the project folder and run:**
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
+   pip install -r requirements.txt
+   python app.py
+   ```
+   *(On Windows, if `python` is not recognized, try replacing `python` with `py`.)*
 
 Open `http://127.0.0.1:5000` in your browser. The SQLite database (`rooms.db`) is created automatically on first run.
 
@@ -103,17 +105,18 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 
 ### Como Rodar
 
-```bash
-git clone [https://github.com/leuitikon/campus-room-scheduler.git](https://github.com/leuitikon/campus-room-scheduler.git)
-cd campus-room-scheduler
-python -m venv .venv
-.venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
-```
+1. **Baixe o projeto:**
+   * Clique no botão verde **`<> Code`** no topo desta página e escolha **`Download ZIP`**, depois extraia a pasta (ou execute `git clone https://github.com/leuitikon/campus-room-scheduler.git`).
+2. **Abra o terminal dentro da pasta extraída e execute:**
+   ```bash
+   python -m venv .venv
+   .venv\Scripts\activate  # Linux/macOS: source .venv/bin/activate
+   pip install -r requirements.txt
+   python app.py
+   ```
+   *(No Windows, se o comando `python` não for reconhecido, substitua `python` por `py`.)*
 
 Acesse `http://127.0.0.1:5000` no navegador. O banco SQLite (`rooms.db`) é gerado automaticamente na primeira execução.
-
 ### Contas de Teste
 
 | Perfil | Usuário / ID | Senha |
