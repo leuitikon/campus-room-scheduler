@@ -34,6 +34,7 @@ Web system built for my university to manage classroom and lab bookings without 
 * Check room usage percentages and idle shifts.
 * Send announcements, restrict rooms under maintenance (auto-notifying affected professors), and resolve IT tickets.
 * Bulk-import users/rooms via `.xlsx`/`.csv` and export a 4-sheet `.xlsx` report for a weekly overview.
+* Switch the interface between English and Brazilian Portuguese.
 
 ### Tech Stack & Libraries
 
@@ -71,18 +72,18 @@ Web system built for my university to manage classroom and lab bookings without 
 
 Sistema web feito para a minha faculdade para reservar salas e laboratórios sem gerar conflitos entre professores, além de centralizar avisos e chamados de TI. Desenvolvido unindo vibe coding com meus próprios conhecimentos de programação e banco de dados.
 
-### Telas
+### Telas em português brasileiro
 
 **Login**
-![Tela de Login](docs/login_image.png)
+![Tela de login em português brasileiro](docs/login_image_ptbr.png)
 
 **Portal do Professor**
-![Painel do Professor](docs/professor_image_1.png)
+![Painel do professor em português brasileiro](docs/professor_image_ptbr.png)
 
 **Painel Admin / TI**
-![Painel Administrativo 1](docs/admin_image_1.png)
-![Painel Administrativo 2](docs/admin_image_2.png)
-![Painel Administrativo 3](docs/admin_image_3.png)
+![Painel administrativo em português brasileiro](docs/admin_image_1_ptbr.png)
+![Gerenciamento de salas em português brasileiro](docs/admin_image_2_ptbr.png)
+![Usuários, comunicados e auditoria em português brasileiro](docs/admin_image_3_ptbr.png)
 
 ### Funcionalidades
 
@@ -97,6 +98,7 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 * Checar a porcentagem de uso de cada sala e turnos ociosos.
 * Enviar avisos, bloquear salas em manutenção (notificando os professores afetados) e resolver chamados de TI.
 * Importar usuários/salas em lote via `.xlsx`/`.csv` e exportar relatórios em Excel (`.xlsx`) para ter uma visão geral da semana.
+* Alternar a interface entre inglês e português brasileiro.
 
 ### Bibliotecas Utilizadas
 

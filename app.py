@@ -868,6 +868,32 @@ def index():
     )
 
 
+@app.route("/booking_availability/<int:room_id>")
+@login_required
+def booking_availability(room_id):
+    """Returns the booked shifts for a room on the requested date."""
+    date_str = request.args.get("date", "")
+    try:
+        selected_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+    except ValueError:
+        return jsonify({"error": "A valid date is required."}), 400
+
+    if selected_date.isoformat() != date_str:
+        return jsonify({"error": "A valid date is required."}), 400
+
+    with get_db() as conn:
+        room = conn.execute("SELECT id FROM rooms WHERE id = ?", (room_id,)).fetchone()
+        if not room:
+            return jsonify({"error": "Room not found."}), 404
+
+        rows = conn.execute(
+            "SELECT DISTINCT shift FROM bookings WHERE room_id = ? AND date = ?",
+            (room_id, date_str)
+        ).fetchall()
+
+    return jsonify({"occupied_shifts": [row["shift"] for row in rows]})
+
+
 @app.route("/book", methods=["POST"])
 @login_required
 def book_room():
