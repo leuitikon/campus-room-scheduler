@@ -6,6 +6,7 @@
     <title>Login - Classroom & Lab Booking System</title>
     <script>
         (function() {
+            document.documentElement.classList.add("js-enabled");
             const savedTheme = localStorage.getItem("room_system_theme");
             if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
                 document.documentElement.setAttribute("data-theme", "dark");
@@ -50,8 +51,11 @@
         * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
         body { background: var(--bg); color: var(--text); margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; position: relative; transition: background-color 0.2s, color 0.2s; }
 
-        .theme-corner-btn { position: fixed; top: 18px; right: 18px; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
-        .theme-corner-btn:hover { opacity: 0.85; }
+        .theme-corner-btn, .language-corner-btn { position: fixed; top: 18px; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+        .theme-corner-btn { right: 18px; }
+        .language-corner-btn { right: 145px; display: none; }
+        .js-enabled .language-corner-btn { display: block; }
+        .theme-corner-btn:hover, .language-corner-btn:hover { opacity: 0.85; }
 
         .login-card { background: var(--card); border: 1px solid var(--border-card); border-radius: 14px; padding: 32px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.12); }
         .login-card h1 { margin: 0 0 6px 0; font-size: 1.5rem; color: var(--text-strong); text-align: center; }
@@ -74,6 +78,7 @@
     </style>
 </head>
 <body>
+    <button type="button" class="language-corner-btn language-toggle" id="btn-language" onclick="toggleSiteLanguage()">Português</button>
     <button type="button" class="theme-corner-btn" id="btn-theme" onclick="toggleTheme()">
         🌙 Dark Mode
     </button>
@@ -108,12 +113,14 @@
         </div>
     </div>
 
+    <script src="{{ url_for('static', filename='site-language.js') }}"></script>
     <script>
         function updateThemeButton() {
             const btn = document.getElementById("btn-theme");
             if (!btn) return;
             const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-            btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+            const label = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+            btn.textContent = window.siteTranslateText ? window.siteTranslateText(label) : label;
         }
 
         function toggleTheme() {

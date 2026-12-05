@@ -8,6 +8,7 @@
     <!-- ANTI-FLASH SCRIPT: Runs before body renders to apply saved Dark Mode -->
     <script>
         (function() {
+            document.documentElement.classList.add("js-enabled");
             const savedTheme = localStorage.getItem("room_system_theme");
             if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
                 document.documentElement.setAttribute("data-theme", "dark");
@@ -42,6 +43,8 @@
         .container { max-width: 1280px; margin: 0 auto; }
         .topbar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 14px 20px; border-radius: 10px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; border: 1px solid #1e293b; }
         .topbar-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .language-toggle { display: none !important; }
+        .js-enabled .language-toggle { display: inline-flex !important; }
         .topbar a, .topbar button.nav-btn { color: #fff; text-decoration: none; font-size: 0.88rem; padding: 8px 14px; border-radius: 7px; background: rgba(255,255,255,0.14); font-weight: 600; border: none; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; position: relative; }
         .topbar a:hover, .topbar button.nav-btn:hover { background: rgba(255,255,255,0.24); }
         .topbar button.nav-btn-highlight { background: #2563eb; }
@@ -173,13 +176,14 @@
     <div class="topbar">
         <div>Logged in as: <strong>{{ session['name'] }}</strong> (ID: {{ session['username'] }})</div>
         <div class="topbar-actions">
+            <button type="button" class="nav-btn language-toggle" id="btn-language" onclick="toggleSiteLanguage()">Português</button>
             <button type="button" class="nav-btn btn-theme-toggle" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
             <button type="button" id="btn-notifications" class="nav-btn nav-btn-notif {% if unread_restrictions > 0 %}has-restriction{% endif %}" onclick="openModal('modal-notifications')">
                 🔔 Notifications
                 <span id="notif-badge-count" class="notif-badge" {% if unread_count == 0 %}style="display:none;"{% endif %}>{{ unread_count }}</span>
             </button>
-            <button type="button" class="nav-btn nav-btn-highlight" onclick="openModal('modal-my-bookings')">My Bookings ({{ my_bookings|length }})</button>
-            <button type="button" class="nav-btn nav-btn-ti" onclick="openModal('modal-my-tickets')">My IT Tickets ({{ my_tickets|length }})</button>
+            <button type="button" class="nav-btn nav-btn-highlight" onclick="openModal('modal-my-bookings')"><span>My Bookings</span> ({{ my_bookings|length }})</button>
+            <button type="button" class="nav-btn nav-btn-ti" onclick="openModal('modal-my-tickets')"><span>My IT Tickets</span> ({{ my_tickets|length }})</button>
             <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
             {% if session['role'] == 'admin' %}<a href="/admin">Admin Panel</a>{% endif %}
             <a href="/logout">Logout</a>
@@ -189,7 +193,7 @@
     <!-- URGENT BANNER: Automatically shown if the professor has an unread room restriction alert -->
     {% if unread_restrictions > 0 %}
     <div class="restriction-top-banner" id="banner-urgent-restriction">
-        <div><strong>⚠️ Attention, {{ session['name'] }}!</strong> A room where you have a scheduled class has been restricted by IT/Administration.</div>
+        <div><strong><span>⚠️ Attention,</span> {{ session['name'] }}!</strong> A room where you have a scheduled class has been restricted by IT/Administration.</div>
         <button type="button" onclick="openModal('modal-notifications')">View Details in Notification Center</button>
     </div>
     {% endif %}
@@ -198,7 +202,7 @@
     <div class="header">
         <div>
             <h1>Room & Lab Search and Booking</h1>
-            <small style="color: var(--muted); font-size: 0.9rem;">Viewing: <strong>{{ current_weekday_name }}, {{ date_filter_us }}</strong></small>
+            <small style="color: var(--muted); font-size: 0.9rem;">Viewing: <strong><span>{{ current_weekday_name }}</span>, {{ date_filter_us }}</strong></small>
         </div>
         <div class="kpis">
             <div class="kpi-box"><span>Total Rooms</span><strong>{{ total_rooms }}</strong></div>
@@ -249,7 +253,7 @@
             </div>
             <div class="form-group">
                 <label for="filter-capacity">Minimum Capacity</label>
-                <input id="filter-capacity" type="number" name="capacity" placeholder="e.g., 30" value="{{ min_capacity }}">
+                <input id="filter-capacity" type="number" name="capacity" min="1" placeholder="e.g., 30" value="{{ min_capacity }}">
             </div>
         </div>
 
@@ -258,7 +262,7 @@
             <span class="label-bar">Day of Week:</span>
             {% for d in week_days_list %}
                 <a href="/?date={{ d.iso }}&block={{ block_filter }}&floor={{ floor_filter }}&room={{ room_filter }}&resource={{ resource_filter }}&capacity={{ min_capacity }}{% if only_available %}&available=1{% endif %}{% if only_booked %}&booked=1{% endif %}"
-                   class="day-chip {% if d.iso == date_filter and not weekly_view %}active{% endif %}">{{ d.short_name }} ({{ d.short_date }})</a>
+                   class="day-chip {% if d.iso == date_filter and not weekly_view %}active{% endif %}"><span>{{ d.short_name }}</span> ({{ d.short_date }})</a>
             {% endfor %}
             <a href="/?date={{ date_filter }}&weekly_view=1&block={{ block_filter }}&floor={{ floor_filter }}&room={{ room_filter }}&resource={{ resource_filter }}&capacity={{ min_capacity }}{% if only_available %}&available=1{% endif %}{% if only_booked %}&booked=1{% endif %}"
                class="day-chip week-view {% if weekly_view %}active{% endif %}">View Full Week (Mon to Sat)</a>
@@ -290,7 +294,7 @@
             <thead>
                 <tr>
                     <th>Room / Block</th>
-                    {% for d in week_days_list %}<th>{{ d.short_name }} ({{ d.short_date }})</th>{% endfor %}
+                    {% for d in week_days_list %}                    <th><span>{{ d.short_name }}</span> ({{ d.short_date }})</th>{% endfor %}
                 </tr>
             </thead>
             <tbody>
@@ -302,7 +306,7 @@
                             {% if room.under_maintenance %}<span class="pill-maint">Under Maintenance</span>
                             {% elif day_col.bookings %}
                                 {% for b in day_col.bookings %}
-                                    <span class="pill-busy">{{ b.shift }}: {{ b.subject }}{% if session['role'] == 'admin' %} (ID {{ b.professor_id }}){% endif %}</span>
+                                    <span class="pill-busy"><span>{{ b.shift }}</span>: {{ b.subject }}{% if session['role'] == 'admin' %} (ID {{ b.professor_id }}){% endif %}</span>
                                 {% endfor %}
                             {% else %}<span class="pill-free">Available</span>{% endif %}
                         </td>
@@ -328,9 +332,9 @@
                             <span class="badge-floor">{{ room.floor }}</span>
                         </div>
                     </div>
-                    {% if room.under_maintenance %}<span class="badge-status restricted">{{ room.booking_status }}</span>
-                    {% elif room.bookings|length == 0 %}<span class="badge-status free">{{ room.booking_status }}</span>
-                    {% else %}<span class="badge-status booked">{{ room.booking_status }}</span>{% endif %}
+                    {% if room.under_maintenance %}<span class="badge-status restricted booking-status-label">{{ room.booking_status }}</span>
+                    {% elif room.bookings|length == 0 %}<span class="badge-status free booking-status-label">{{ room.booking_status }}</span>
+                    {% else %}<span class="badge-status booked booking-status-label">{{ room.booking_status }}</span>{% endif %}
                 </div>
 
                 {% if room.under_maintenance %}
@@ -338,7 +342,7 @@
                 {% endif %}
 
                 <div class="specs">
-                    <strong>Capacity:</strong> {{ room.capacity }} seats<br>
+                    <strong>Capacity:</strong> {{ room.capacity }} <span>seats</span><br>
                     <strong>Hardware:</strong> {{ room.pc_specs }}<br>
                     <strong>Wi-Fi / Network:</strong> {{ room.wifi }}
                 </div>
@@ -350,12 +354,12 @@
                 </button>
 
                 <div class="bookings-list">
-                    <h4>Schedule on {{ current_weekday_name }} ({{ date_filter_us }})</h4>
+                    <h4><span>Schedule on</span> <span>{{ current_weekday_name }}</span> ({{ date_filter_us }})</h4>
                     {% if room.bookings %}
                         {% for b in room.bookings %}
                             <div class="booking-item">
                                 <span>
-                                    {{ b.schedule_label }} — {{ b.professor_name }} (Subject: {{ b.subject }})
+                                    <span>{{ b.schedule_label }}</span> — {{ b.professor_name }} (<span>Subject:</span> {{ b.subject }})
                                     {% if session['role'] == 'admin' %}<span class="admin-id-tag">ID: {{ b.professor_id }}</span>{% endif %}
                                 </span>
                                 {% if b.professor_id == session['username'] or session['role'] == 'admin' %}
@@ -393,11 +397,12 @@
                             {% for code, info in schedule_options.items() %}
                                 {% set occupied = info.shift in room.occupied_shifts %}
                                 {% set passed = code in expired_schedules %}
-                                <option value="{{ code }}" data-start-time="{{ info.start_time }}" data-base-label="{{ info.label }}" data-occupied="{{ '1' if occupied else '0' }}" {% if occupied or passed %}disabled{% endif %}>
+                                <option value="{{ code }}" data-start-time="{{ info.start_time }}" data-base-label="{{ info.label }}" data-shift="{{ info.shift }}" data-occupied="{{ '1' if occupied else '0' }}" {% if occupied or passed %}disabled{% endif %}>
                                     {{ info.label }}{% if occupied %} — [Shift already booked]{% elif passed %} — [Time has passed]{% endif %}
                                 </option>
                             {% endfor %}
                         </select>
+                        <div class="availability-status" aria-live="polite"></div>
                     </div>
                     <div class="repeat-week-box">
                         <label class="repeat-week-label">
@@ -410,7 +415,7 @@
                         <label class="field-label">Course / Subject Name <span class="req-star">*</span></label>
                         <input type="text" name="subject" placeholder="e.g., Database Systems, Python Programming..." required>
                     </div>
-                    <button type="submit" class="btn" style="width: 100%;">Confirm Booking under ID ({{ session['username'] }})</button>
+                    <button type="submit" class="btn" style="width: 100%;"><span>Confirm Booking under ID</span> ({{ session['username'] }})</button>
                 </form>
             {% endif %}
         </div>
@@ -439,7 +444,7 @@
         <div class="modal-header"><h3>🔔 Notification Center & History</h3><button type="button" class="modal-close" onclick="closeModal('modal-notifications')">&times;</button></div>
         <div class="notif-toolbar">
             <div class="notif-tabs">
-                <button type="button" class="notif-tab active" onclick="filterNotifications('all', this)">All ({{ notifications|length }})</button>
+                <button type="button" class="notif-tab active" onclick="filterNotifications('all', this)"><span>All</span> ({{ notifications|length }})</button>
                 <button type="button" class="notif-tab" onclick="filterNotifications('unread', this)">Unread</button>
                 <button type="button" class="notif-tab" onclick="filterNotifications('alerts', this)">Restrictions & Notices</button>
                 <button type="button" class="notif-tab" onclick="filterNotifications('bookings', this)">Bookings</button>
@@ -463,7 +468,7 @@
 
 <div id="modal-my-bookings" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-my-bookings')">
     <div class="modal-card">
-        <div class="modal-header"><h3>My Bookings ({{ session['name'] }})</h3><button type="button" class="modal-close" onclick="closeModal('modal-my-bookings')">&times;</button></div>
+        <div class="modal-header"><h3><span>My Bookings</span> ({{ session['name'] }})</h3><button type="button" class="modal-close" onclick="closeModal('modal-my-bookings')">&times;</button></div>
         {% for mb in my_bookings %}
             <div class="my-res-item">
                 <div><strong>{{ mb.room_name }} — {{ mb.room_block }}</strong><br><span style="font-size: 0.86rem; color: var(--primary); font-weight: 700;">{{ mb.weekday }}, {{ mb.date_us }} • {{ mb.schedule_label }}</span><br><small style="color: var(--muted);">Subject: {{ mb.subject }}</small></div>
@@ -504,14 +509,13 @@
     // Jinja2 |tojson filter safely serializes Python lists/strings into JavaScript objects
     const ROOM_CATALOG = {{ room_catalog | tojson }};
     const INITIAL_SELECTED_ROOM = {{ room_filter | tojson }};
-    const CURRENT_FILTER_DATE = {{ date_filter | tojson }};
-
     // Syncs button text with the active data-theme attribute on the <html> tag
     function updateThemeButton() {
         const btn = document.getElementById("btn-theme");
         if (!btn) return;
         const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-        btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+        const label = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+        btn.textContent = window.siteTranslateText ? window.siteTranslateText(label) : label;
     }
 
     // Toggles light/dark mode and persists user preference in localStorage
@@ -592,10 +596,10 @@
             if (!opt.value) continue;
             const startTime = opt.getAttribute("data-start-time");
             const baseLabel = opt.getAttribute("data-base-label");
-            const occupiedOnFilterDate = opt.getAttribute("data-occupied") === "1" && selectedIso === CURRENT_FILTER_DATE;
+            const occupied = opt.getAttribute("data-occupied") === "1";
             const passed = hasSchedulePassedJS(selectedIso, startTime);
 
-            if (occupiedOnFilterDate) {
+            if (occupied) {
                 opt.disabled = true;
                 opt.textContent = `${baseLabel} — [Shift already booked]`;
             } else if (passed) {
@@ -612,7 +616,45 @@
         }
     }
 
-    function updateWeekPreview(element) {
+    async function refreshScheduleAvailability(form) {
+        const daySelect = form.querySelector(".select-booking-day");
+        const scheduleSelect = form.querySelector(".select-booking-schedule");
+        const roomId = form.querySelector('input[name="room_id"]').value;
+        const submitButton = form.querySelector('button[type="submit"]');
+        const status = form.querySelector(".availability-status");
+        const requestId = Number(form.dataset.availabilityRequest || "0") + 1;
+        form.dataset.availabilityRequest = String(requestId);
+        scheduleSelect.disabled = true;
+        submitButton.disabled = true;
+        status.textContent = "Checking availability...";
+
+        try {
+            const response = await fetch(
+                `/booking_availability/${roomId}?date=${encodeURIComponent(daySelect.value)}`
+            );
+            if (!response.ok) throw new Error(`Availability request failed (${response.status}).`);
+
+            const data = await response.json();
+            if (!Array.isArray(data.occupied_shifts)) throw new Error("Invalid availability response.");
+            if (form.dataset.availabilityRequest !== String(requestId)) return;
+
+            for (const opt of scheduleSelect.options) {
+                if (!opt.value) continue;
+                opt.dataset.occupied = data.occupied_shifts.includes(opt.dataset.shift) ? "1" : "0";
+            }
+            updateScheduleOptions(form);
+            scheduleSelect.disabled = false;
+            submitButton.disabled = false;
+            status.textContent = "";
+        } catch (error) {
+            if (form.dataset.availabilityRequest !== String(requestId)) return;
+            scheduleSelect.value = "";
+            status.textContent = "Availability could not be refreshed. Change the date to try again.";
+            console.error(error);
+        }
+    }
+
+    function updateWeekPreview(element, refreshAvailability = element.classList.contains("select-booking-day")) {
         const form = element.closest("form");
         if (!form) return;
         const daySelect = form.querySelector(".select-booking-day");
@@ -624,11 +666,14 @@
         const date1 = opt.getAttribute("data-short-date");
         const date2 = addSevenDays(opt.value);
 
+        const translate = window.siteTranslateText || (text => text);
+        const translatedDayName = translate(dayName);
         preview.textContent = checkbox.checked
-            ? `Booking 2 weeks: ${dayName} (${date1}) and next ${dayName} (${date2})`
-            : `Single day only: ${dayName} (${date1})`;
+            ? `${translate("Booking 2 weeks:")} ${translatedDayName} (${date1}) ${translate("and next")} ${translatedDayName} (${date2})`
+            : `${translate("Single day only:")} ${translatedDayName} (${date1})`;
 
-        updateScheduleOptions(form);
+        if (refreshAvailability) refreshScheduleAvailability(form);
+        else updateScheduleOptions(form);
     }
 
     // Generic modal open/close helpers
@@ -717,8 +762,13 @@
     document.addEventListener("DOMContentLoaded", () => {
         updateThemeButton();
         updateRoomOptions(true);
-        document.querySelectorAll(".select-booking-day").forEach(sel => updateWeekPreview(sel));
+        document.querySelectorAll(".select-booking-day").forEach(sel => updateWeekPreview(sel, false));
+    });
+
+    document.addEventListener("site-language-changed", () => {
+        document.querySelectorAll(".select-booking-day").forEach(sel => updateWeekPreview(sel, false));
     });
 </script>
+<script src="{{ url_for('static', filename='site-language.js') }}"></script>
 </body>
 </html>

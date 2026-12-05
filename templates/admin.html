@@ -7,6 +7,7 @@
     <!-- Applies Dark Mode before first paint if saved in localStorage -->
     <script>
         (function() {
+            document.documentElement.classList.add("js-enabled");
             const savedTheme = localStorage.getItem("room_system_theme");
             if (savedTheme === "dark" || (!savedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
                 document.documentElement.setAttribute("data-theme", "dark");
@@ -78,6 +79,14 @@
         .pill-info { background: #dbeafe; color: #1e40af; }
         [data-theme="dark"] .pill-info { background: rgba(37,99,235,0.25); color: #93c5fd; }
         .import-box { background: var(--card-alt); border: 1px dashed var(--border); border-radius: 10px; padding: 15px; }
+        .file-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .file-picker-button, .file-name { display: none; }
+        .js-enabled .file-input-native { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+        .js-enabled .file-picker-button { display: inline-flex; align-items: center; padding: 8px 12px; border-radius: 7px; background: var(--card); border: 1px solid var(--border); color: var(--text); font-weight: 600; cursor: pointer; }
+        .js-enabled .file-name { display: inline; color: var(--muted); font-size: 0.88rem; }
+        .js-enabled .file-input-native:focus + .file-picker-button { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .language-toggle { display: none !important; }
+        .js-enabled .language-toggle { display: inline-flex !important; }
         .template-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
         .tag-resource { display: inline-flex; align-items: center; gap: 5px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 3px 8px; border-radius: 6px; font-size: 0.77rem; font-weight: 600; margin: 2px; }
         [data-theme="dark"] .tag-resource { background: rgba(59,130,246,0.18); color: #93c5fd; border-color: #1d4ed8; }
@@ -95,6 +104,7 @@
     <div class="topbar">
         <div><strong>Admin Panel</strong> • {{ session['name'] }} ({{ session['username'] }})</div>
         <div class="topbar-actions">
+            <button type="button" class="nav-btn language-toggle" id="btn-language" onclick="toggleSiteLanguage()">Português</button>
             <button type="button" class="nav-btn" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
             <a href="/admin/export_report" class="btn-excel">📊 Export Excel (.xlsx)</a>
             <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
@@ -119,19 +129,31 @@
         <div class="grid-2">
             <div class="import-box">
                 <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Professors / Users</h3>
-                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>username</strong>, <strong>password</strong>, and <strong>role</strong>.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>username</strong>, <strong>password</strong>, <span data-en="and" data-pt="e">and</span> <strong>role</strong>.</p>
                 <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
                     <input type="hidden" name="import_type" value="users">
-                    <div class="field-group"><input type="file" name="file" accept=".xlsx,.csv" required></div>
+                    <div class="field-group">
+                        <div class="file-picker">
+                            <input class="file-input-native" id="users-file" type="file" name="file" accept=".xlsx,.csv" required>
+                            <label class="file-picker-button" for="users-file">Choose file</label>
+                            <span class="file-name" aria-live="polite">No file selected</span>
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-success">Import Users Spreadsheet</button>
                 </form>
             </div>
             <div class="import-box">
                 <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Rooms / Laboratories</h3>
-                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>block</strong>, <strong>capacity</strong>, <strong>pc_specs</strong>, <strong>wifi</strong>, and <strong>resources</strong>.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>block</strong>, <strong>capacity</strong>, <strong>pc_specs</strong>, <strong>wifi</strong>, <span data-en="and" data-pt="e">and</span> <strong>resources</strong>.</p>
                 <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
                     <input type="hidden" name="import_type" value="rooms">
-                    <div class="field-group"><input type="file" name="file" accept=".xlsx,.csv" required></div>
+                    <div class="field-group">
+                        <div class="file-picker">
+                            <input class="file-input-native" id="rooms-file" type="file" name="file" accept=".xlsx,.csv" required>
+                            <label class="file-picker-button" for="rooms-file">Choose file</label>
+                            <span class="file-name" aria-live="polite">No file selected</span>
+                        </div>
+                    </div>
                     <button type="submit" class="btn btn-success">Import Rooms Spreadsheet</button>
                 </form>
             </div>
@@ -142,7 +164,7 @@
     <div class="section-card">
         <div class="section-header">
             <h2>📈 Room Utilization & Idleness Metrics</h2>
-            <small style="color:var(--muted);">{{ analytics.analysis_filter_desc }}</small>
+            <small class="analysis-filter-description" style="color:var(--muted);">{{ analytics.analysis_filter_desc }}</small>
         </div>
         <form method="GET" action="/admin" class="grid-3" style="margin-bottom:16px; align-items:end;">
             <input type="hidden" name="date" value="{{ date_filter }}">
@@ -203,7 +225,7 @@
         </div>
 
         <div class="section-card">
-            <div class="section-header"><h2>🛠️ IT Support Tickets & Requests ({{ it_tickets|length }})</h2></div>
+            <div class="section-header"><h2><span>🛠️ IT Support Tickets & Requests</span> ({{ it_tickets|length }})</h2></div>
             {% if it_tickets %}
                 <div class="table-wrap">
                     <table>
@@ -229,11 +251,11 @@
 
     <!-- SECTION 4: ROOM CRUD, SOFTWARE MANAGEMENT, AND MAINTENANCE RESTRICTION -->
     <div class="section-card">
-        <div class="section-header"><h2>🏫 Room & Laboratory Management ({{ rooms|length }})</h2></div>
+        <div class="section-header"><h2><span>🏫 Room & Laboratory Management</span> ({{ rooms|length }})</h2></div>
         <form method="POST" action="/admin/new_room" class="grid-3" style="margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--border-card); align-items:end;">
             <div class="field-group" style="margin:0;"><label class="field-label">Room Name</label><input type="text" name="name" placeholder="e.g., Lab 104" required></div>
             <div class="field-group" style="margin:0;"><label class="field-label">Block</label><select name="block" required>{% for b in blocks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></div>
-            <div class="field-group" style="margin:0;"><label class="field-label">Capacity</label><input type="number" name="capacity" placeholder="e.g., 35" required></div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Capacity</label><input type="number" min="1" name="capacity" placeholder="e.g., 35" required></div>
             <div class="field-group" style="margin:0;"><label class="field-label">Hardware / PCs</label><input type="text" name="pc_specs" required></div>
             <div class="field-group" style="margin:0;"><label class="field-label">Wi-Fi / Network</label><input type="text" name="wifi" required></div>
             <div class="field-group" style="margin:0;"><label class="field-label">Software (comma-separated)</label><input type="text" name="resources" placeholder="VS Code, MySQL"></div>
@@ -265,7 +287,7 @@
                         </td>
                         <td style="white-space:nowrap;">
                             <button type="button" class="btn btn-sm" onclick="openEditRoom({{ r.id }}, {{ r.name|tojson }}, {{ r.block|tojson }}, {{ r.capacity }}, {{ r.pc_specs|tojson }}, {{ r.wifi|tojson }})">Edit</button>
-                            <form method="POST" action="/admin/delete_room/{{ r.id }}" style="display:inline;" onsubmit="return confirm('Delete this room and all its bookings?');"><button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+                            <form method="POST" action="/admin/delete_room/{{ r.id }}" style="display:inline;" onsubmit="return confirm(window.siteTranslateText('Delete this room and all its bookings?'));"><button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
                         </td>
                     </tr>
                     {% endfor %}
@@ -277,7 +299,7 @@
     <!-- SECTION 5: REGISTERED USERS AND BROADCAST ALERTS -->
     <div class="grid-2">
         <div class="section-card">
-            <div class="section-header"><h2>👥 Registered Users ({{ users|length }})</h2></div>
+            <div class="section-header"><h2><span>👥 Registered Users</span> ({{ users|length }})</h2></div>
             <form method="POST" action="/admin/new_user" class="grid-2" style="gap:10px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-card);">
                 <input type="text" name="name" placeholder="Full name" required>
                 <input type="text" name="username" placeholder="Faculty ID / Username" required>
@@ -315,7 +337,7 @@
     <!-- SECTION 6: SYSTEM AUDIT LOGS (With real-time JavaScript search filter) -->
     <div class="section-card">
         <div class="section-header">
-            <h2>🛡️ System Audit Trail Logs ({{ audit_logs|length }})</h2>
+            <h2><span>🛡️ System Audit Trail Logs</span> ({{ audit_logs|length }})</h2>
             <input type="text" id="audit-filter" placeholder="Filter logs by actor, category, or details..." onkeyup="filterAuditLogs()" style="max-width: 340px;">
         </div>
         {% if audit_logs %}
@@ -367,12 +389,14 @@
     </div>
 </div>
 
+<script src="{{ url_for('static', filename='site-language.js') }}"></script>
 <script>
     function updateThemeButton() {
         const btn = document.getElementById("btn-theme");
         if (!btn) return;
         const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-        btn.textContent = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+        const label = isDark ? "☀️ Light Mode" : "🌙 Dark Mode";
+        btn.textContent = window.siteTranslateText ? window.siteTranslateText(label) : label;
     }
     function toggleTheme() {
         const isDark = document.documentElement.getAttribute("data-theme") === "dark";
