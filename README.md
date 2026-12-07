@@ -15,11 +15,11 @@ Web system built for my university to manage classroom and lab bookings without 
 **Login**
 ![Login Screen](docs/login_image.png)
 
-**Bookings**
-![Professor booking screen and My Bookings modal](docs/booking_image.png)
-
 **Professor Portal**
 ![Professor Dashboard](docs/professor_image_1.png)
+
+**Bookings**
+![Professor booking screen and My Bookings modal](docs/booking_image.png)
 
 **Admin / IT Panel**
 ![Admin Dashboard 1](docs/admin_image_1.png)
@@ -109,11 +109,11 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 **Login**
 ![Tela de login em português brasileiro](docs/login_image_ptbr.png)
 
-**Reservas**
-![Tela de reservas do professor e modal Minhas Reservas](docs/booking_image_ptbr.png)
-
 **Portal do Professor**
 ![Painel do professor em português brasileiro](docs/professor_image_ptbr.png)
+
+**Reservas**
+![Tela de reservas do professor e modal Minhas Reservas](docs/booking_image_ptbr.png)
 
 **Painel Admin / TI**
 ![Painel administrativo em português brasileiro](docs/admin_image_1_ptbr.png)
