@@ -45,7 +45,7 @@ Web system built for my university to manage classroom and lab bookings without 
 ### Tech Stack & Libraries
 
 * **External:** `Flask`, `OpenPyXL`, `ReportLab`
-* **Python Standard Library:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`, `smtplib`, `email`
+* **Python Standard Library:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `sys`, `threading`, `webbrowser`, `functools`, `smtplib`, `email`
 * **Front-End:** HTML, CSS (Light/Dark mode), JavaScript
 
 ### How to Run
@@ -53,7 +53,7 @@ Web system built for my university to manage classroom and lab bookings without 
 **Option 1: Windows Executable (No Python required)**
 1. Go to the [**Releases**](https://github.com/leuitikon/campus-room-scheduler/releases) page on the right sidebar and download `CampusRoomScheduler.exe`.
 2. Double-click the file to run it (if Windows SmartScreen shows a warning, click **More info** > **Run anyway**).
-3. Your browser will open automatically at `http://127.0.0.1:5000` and create the local database (`rooms.db`).
+3. Your browser will open automatically at `http://127.0.0.1:5000` and create the local database (`rooms.db`) beside the executable.
 
 **Option 2: Run from Source Code (PyCharm / VS Code)**
 1. Click **`<> Code`** > **`Download ZIP`** and extract the folder.
@@ -74,6 +74,19 @@ Web system built for my university to manage classroom and lab bookings without 
    ```
    Use credentials from a test SMTP provider or your authorized mail account. Do not commit real credentials.
 4. Open `http://127.0.0.1:5000` in your browser.
+
+**Option 3: Build the Windows executable**
+1. From a Windows terminal in the project folder, install the app and build dependencies:
+   ```powershell
+   python -m pip install -r requirements.txt
+   python -m pip install pyinstaller
+   ```
+2. Package the app, templates, and static files:
+   ```powershell
+   python -m PyInstaller --noconfirm --clean --onefile --name CampusRoomScheduler --add-data "templates;templates" --add-data "static;static" app.py
+   ```
+3. Find `CampusRoomScheduler.exe` in `dist`. The executable creates `rooms.db` beside itself on first launch; do not include a development database in the build.
+
 ### Demo Accounts
 
 | Role | Username / ID | Password |
@@ -122,7 +135,7 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 ### Bibliotecas Utilizadas
 
 * **Externas:** `Flask`, `OpenPyXL`, `ReportLab`
-* **Nativas do Python:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`, `smtplib`, `email`
+* **Nativas do Python:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `sys`, `threading`, `webbrowser`, `functools`, `smtplib`, `email`
 * **Front-End:** HTML, CSS (Modo Claro/Escuro), JavaScript
 
 ### Como Rodar
@@ -130,7 +143,7 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 **Opção 1: Executável Windows (Não precisa ter Python instalado)**
 1. Acesse a aba [**Releases**](https://github.com/leuitikon/campus-room-scheduler/releases) no menu direito desta página e baixe o arquivo `CampusRoomScheduler.exe`.
 2. Dê dois cliques no arquivo para abrir (se o Windows SmartScreen exibir um aviso, clique em **Mais informações** > **Executar assim mesmo**).
-3. O navegador abrirá automaticamente em `http://127.0.0.1:5000` e criará o banco de dados local (`rooms.db`).
+3. O navegador abrirá automaticamente em `http://127.0.0.1:5000` e criará o banco de dados local (`rooms.db`) ao lado do executável.
 
 **Opção 2: Rodar pelo Código-Fonte (PyCharm / VS Code)**
 1. Clique em **`<> Code`** > **`Download ZIP`** e extraia a pasta.
@@ -151,6 +164,18 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
    ```
    Use as credenciais de um provedor SMTP de testes ou de uma conta de e-mail autorizada. Não envie credenciais reais ao repositório.
 4. Acesse `http://127.0.0.1:5000` no navegador.
+
+**Opção 3: Gerar o executável para Windows**
+1. Em um terminal do Windows aberto na pasta do projeto, instale o aplicativo e as dependências de build:
+   ```powershell
+   python -m pip install -r requirements.txt
+   python -m pip install pyinstaller
+   ```
+2. Empacote o aplicativo, os templates e os arquivos estáticos:
+   ```powershell
+   python -m PyInstaller --noconfirm --clean --onefile --name CampusRoomScheduler --add-data "templates;templates" --add-data "static;static" app.py
+   ```
+3. Encontre `CampusRoomScheduler.exe` dentro de `dist`. Na primeira execução, o executável cria `rooms.db` ao lado dele; não inclua um banco de desenvolvimento no build.
 
 | Perfil | Usuário / ID | Senha |
 | :--- | :--- | :--- |

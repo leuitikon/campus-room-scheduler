@@ -8,7 +8,10 @@ import json                     # Converting between Python lists/dicts and JSON
 import re                       # Regular expressions (used to extract room numbers and sanitize text)
 import sqlite3                  # Native Python driver for SQLite database communication
 import smtplib                  # SMTP client for optional email alerts
+import sys
+import threading
 import unicodedata              # Removing diacritics/accents (e.g., 'São' -> 'Sao')
+import webbrowser
 from email.message import EmailMessage
 from datetime import date, datetime, timedelta  # Date handling, current timestamps, and +7 day offsets
 from functools import wraps     # Preserves function metadata when creating decorators (@login_required)
@@ -35,7 +38,11 @@ from xml.sax.saxutils import escape
 # ==============================================================================
 app = Flask(__name__)  # Instantiate the Flask web application
 app.secret_key = os.getenv("SECRET_KEY", "dev_local_secret_key")  # Cryptographically signs session cookies and flash() messages
-DB_NAME = "rooms.db"   # SQLite physical database file name
+DB_NAME = (
+    os.path.join(os.path.dirname(sys.executable), "rooms.db")
+    if getattr(sys, "frozen", False)
+    else "rooms.db"
+)
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
 SMTP_PORT = os.getenv("SMTP_PORT", "587").strip()
 SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
@@ -2674,6 +2681,9 @@ def remove_resource(room_id):
 # APPLICATION ENTRY POINT
 # ==============================================================================
 if __name__ == "__main__":
+    is_frozen = getattr(sys, "frozen", False)
     init_db()
-    debug_mode = os.getenv("FLASK_DEBUG", "True").lower() == "true"
-    app.run(debug=debug_mode)
+    debug_mode = os.getenv("FLASK_DEBUG", "False" if is_frozen else "True").lower() == "true"
+    if is_frozen:
+        threading.Timer(1.0, webbrowser.open, args=("http://127.0.0.1:5000",)).start()
+    app.run(debug=debug_mode, use_reloader=debug_mode and not is_frozen)
