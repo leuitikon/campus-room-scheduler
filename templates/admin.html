@@ -55,7 +55,7 @@
         .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
         .field-group { margin-bottom: 11px; }
         .field-label { display: block; font-size: 0.82rem; font-weight: 700; margin-bottom: 5px; color: var(--text); }
-        input[type="text"], input[type="number"], input[type="password"], input[type="date"], input[type="file"], select, textarea {
+        input[type="text"], input[type="email"], input[type="number"], input[type="password"], input[type="date"], input[type="file"], select, textarea {
             width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 7px; font-size: 0.89rem; background: var(--input-bg); color: var(--text);
         }
         .btn { background: var(--primary); color: #fff; border: none; padding: 9px 16px; border-radius: 7px; font-weight: 700; font-size: 0.88rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -78,7 +78,8 @@
         .pill-danger { background: var(--danger-bg); color: var(--danger); }
         .pill-info { background: #dbeafe; color: #1e40af; }
         [data-theme="dark"] .pill-info { background: rgba(37,99,235,0.25); color: #93c5fd; }
-        .import-box { background: var(--card-alt); border: 1px dashed var(--border); border-radius: 10px; padding: 15px; }
+        .import-box { display: flex; flex-direction: column; background: var(--card-alt); border: 1px dashed var(--border); border-radius: 10px; padding: 15px; }
+        .import-box form { margin-top: auto; }
         .file-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
         .file-picker-button, .file-name { display: none; }
         .js-enabled .file-input-native { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -106,6 +107,10 @@
         <div class="topbar-actions">
             <button type="button" class="nav-btn language-toggle" id="btn-language" onclick="toggleSiteLanguage()">Português</button>
             <button type="button" class="nav-btn" id="btn-theme" onclick="toggleTheme()">🌙 Dark Mode</button>
+            <button type="button" class="nav-btn" id="btn-admin-notifications" onclick="openModal('modal-admin-notifications')">
+                <span>🔔 Notifications</span>
+                <span id="admin-notification-count" style="display:{{ 'inline-block' if unread_count else 'none' }}; background:#dc2626; color:#fff; border-radius:999px; padding:2px 7px;">{{ unread_count }}</span>
+            </button>
             <a href="/admin/export_report" class="btn-excel">📊 Export Excel (.xlsx)</a>
             <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
             <a href="/" class="btn-portal">🏫 Room Search / Booking</a>
@@ -117,19 +122,35 @@
         {% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}
     {% endwith %}
 
+    <div id="modal-admin-notifications" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-admin-notifications')">
+        <div class="modal-card">
+            <div class="modal-header"><h3>🔔 Notifications</h3><button type="button" class="modal-close" onclick="closeModal('modal-admin-notifications')">&times;</button></div>
+            {% for n in notifications %}
+                <div id="admin-notification-{{ n.id }}" data-read="{{ '1' if n.is_read else '0' }}" style="border-bottom:1px solid var(--border-card); padding:12px 0;">
+                    <div style="display:flex; justify-content:space-between; gap:12px;">
+                        <strong>{{ n.title }}</strong><small style="white-space:nowrap; color:var(--muted);">{{ n.created_at }}</small>
+                    </div>
+                    <p style="white-space:pre-wrap; margin:8px 0;">{{ n.message }}</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <small class="admin-notification-status" style="color:var(--muted);">{% if n.is_read %}Read{% else %}Unread{% endif %}</small>
+                        {% if not n.is_read %}<button type="button" class="btn btn-sm" onclick="markAdminNotificationRead({{ n.id }}, this)">Mark as read</button>{% endif %}
+                    </div>
+                </div>
+            {% else %}<p style="color:var(--muted);">No notifications in your history yet.</p>{% endfor %}
+        </div>
+    </div>
+
     <!-- SECTION 1: BULK UPLOAD (enctype="multipart/form-data" is required in HTML to upload files) -->
     <div class="section-card">
         <div class="section-header">
             <h2>📥 Bulk Import (Excel .xlsx or .csv)</h2>
-            <div class="template-links">
-                <a href="/admin/import_template/users" class="btn btn-sm btn-secondary">⬇️ Download Users Template (.xlsx)</a>
-                <a href="/admin/import_template/rooms" class="btn btn-sm btn-secondary">⬇️ Download Rooms Template (.xlsx)</a>
-            </div>
         </div>
         <div class="grid-2">
             <div class="import-box">
                 <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Professors / Users</h3>
-                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>username</strong>, <strong>password</strong>, <span data-en="and" data-pt="e">and</span> <strong>role</strong>.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>username</strong>, <strong>email</strong>, <strong>temporary password</strong>, <strong>role</strong>, <span data-en="and" data-pt="e">and</span> <strong>subjects</strong>.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);" data-en="A valid email address is required for every imported user." data-pt="É obrigatório informar um e-mail válido para cada usuário importado.">A valid email address is required for every imported user.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);" data-en="Separate a professor's subjects with commas, for example: Database Systems, Python Programming." data-pt="Separe as disciplinas do professor com vírgulas. Exemplo: Banco de Dados, Programação Python.">Separate a professor's subjects with commas, for example: Database Systems, Python Programming.</p>
                 <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
                     <input type="hidden" name="import_type" value="users">
                     <div class="field-group">
@@ -139,12 +160,16 @@
                             <span class="file-name" aria-live="polite">No file selected</span>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-success">Import Users Spreadsheet</button>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button type="submit" class="btn btn-success">Import Users Spreadsheet</button>
+                        <a href="/admin/import_template/users" class="btn btn-sm btn-secondary" data-en="Import example" data-pt="Exemplo de importação">Import example</a>
+                    </div>
                 </form>
             </div>
             <div class="import-box">
                 <h3 style="margin:0 0 8px 0; font-size:1rem;">Import Rooms / Laboratories</h3>
                 <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);">Columns: <strong>name</strong>, <strong>block</strong>, <strong>capacity</strong>, <strong>pc_specs</strong>, <strong>wifi</strong>, <span data-en="and" data-pt="e">and</span> <strong>resources</strong>.</p>
+                <p style="margin:0 0 12px 0; font-size:0.83rem; color:var(--muted);" data-en="Separate multiple resources with commas, for example: VS Code, MySQL, Projector." data-pt="Separe vários recursos com vírgulas. Exemplo: VS Code, MySQL, Projetor.">Separate multiple resources with commas, for example: VS Code, MySQL, Projector.</p>
                 <form method="POST" action="/admin/bulk_import" enctype="multipart/form-data">
                     <input type="hidden" name="import_type" value="rooms">
                     <div class="field-group">
@@ -154,7 +179,10 @@
                             <span class="file-name" aria-live="polite">No file selected</span>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-success">Import Rooms Spreadsheet</button>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <button type="submit" class="btn btn-success">Import Rooms Spreadsheet</button>
+                        <a href="/admin/import_template/rooms" class="btn btn-sm btn-secondary" data-en="Import example" data-pt="Exemplo de importação">Import example</a>
+                    </div>
                 </form>
             </div>
         </div>
@@ -166,7 +194,7 @@
             <h2>📈 Room Utilization & Idleness Metrics</h2>
             <small class="analysis-filter-description" style="color:var(--muted);">{{ analytics.analysis_filter_desc }}</small>
         </div>
-        <form method="GET" action="/admin" class="grid-3" style="margin-bottom:16px; align-items:end;">
+        <form method="GET" action="/admin" class="grid-3" style="margin-bottom:16px; align-items:end; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
             <input type="hidden" name="date" value="{{ date_filter }}">
             <div class="field-group" style="margin:0;"><label class="field-label">Shift</label>
                 <select name="analysis_shift"><option value="">All Shifts</option><option value="Morning" {% if analysis_shift == 'Morning' %}selected{% endif %}>Morning</option><option value="Afternoon" {% if analysis_shift == 'Afternoon' %}selected{% endif %}>Afternoon</option><option value="Evening" {% if analysis_shift == 'Evening' %}selected{% endif %}>Evening</option></select>
@@ -176,6 +204,14 @@
             </div>
             <div class="field-group" style="margin:0;"><label class="field-label">Floor</label>
                 <select name="analysis_floor"><option value="">All Floors</option>{% for f in floors %}<option value="{{ f }}" {% if analysis_floor == f %}selected{% endif %}>{{ f }}</option>{% endfor %}</select>
+            </div>
+            <div class="field-group" style="margin:0;"><label class="field-label">Month</label>
+                <select name="analysis_month">
+                    <option value="" {% if not analysis_month %}selected{% endif %}>All Months</option>
+                    {% for month_value, month_name in months %}
+                        <option value="{{ month_value }}" {% if analysis_month == month_value %}selected{% endif %}>{{ month_name }}</option>
+                    {% endfor %}
+                </select>
             </div>
             <div><button type="submit" class="btn">Update Analytics</button></div>
         </form>
@@ -303,18 +339,35 @@
             <form method="POST" action="/admin/new_user" class="grid-2" style="gap:10px; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--border-card);">
                 <input type="text" name="name" placeholder="Full name" required>
                 <input type="text" name="username" placeholder="Faculty ID / Username" required>
+                <input type="email" name="email" placeholder="Email" maxlength="254" required>
                 <input type="password" name="password" placeholder="Initial password" required>
                 <select name="role"><option value="professor">Professor</option><option value="admin">Administrator</option></select>
                 <button type="submit" class="btn" style="grid-column: 1 / -1;">+ Add User</button>
             </form>
             <div class="table-wrap" style="max-height: 290px; overflow-y: auto;">
                 <table>
-                    <thead><tr><th>Name</th><th>ID / Username</th><th>Role</th><th>Action</th></tr></thead>
+                    <thead><tr><th>Name</th><th>ID / Username</th><th>Role</th><th>Email</th><th><span>Subjects</span> <small>(one per line)</small></th><th>Action</th></tr></thead>
                     <tbody>
                         {% for u in users %}
                         <tr>
                             <td><strong>{{ u.name }}</strong></td><td>{{ u.username }}</td>
                             <td>{% if u.role == 'admin' %}<span class="pill pill-info">Admin</span>{% else %}<span class="pill pill-ok">Professor</span>{% endif %}</td>
+                            <td>
+                                {% if u.role == 'professor' %}
+                                <form method="POST" action="/admin/update_user_email/{{ u.id }}" style="min-width:190px; margin:0;">
+                                    <input type="email" name="email" value="{{ u.email }}" maxlength="254" aria-label="Email for {{ u.name }}" placeholder="name@example.com" required style="margin-bottom:5px;">
+                                    <button type="submit" class="btn btn-sm" data-en="Save email" data-pt="Salvar e-mail">Save email</button>
+                                </form>
+                                {% else %}<small style="color:var(--muted);">—</small>{% endif %}
+                            </td>
+                            <td>
+                                {% if u.role == 'professor' %}
+                                <form method="POST" action="/admin/professor_subjects/{{ u.id }}" style="min-width:170px; margin:0;">
+                                    <textarea name="subjects" rows="2" maxlength="4000" aria-label="Assigned subjects for {{ u.name }}" placeholder="e.g., Database Systems&#10;Python Programming" style="width:100%; min-width:150px; margin-bottom:5px;">{{- u.subjects | join('\n') -}}</textarea>
+                                    <button type="submit" class="btn btn-sm" data-en="Save subjects" data-pt="Salvar disciplinas">Save subjects</button>
+                                </form>
+                                {% else %}<small style="color:var(--muted);">—</small>{% endif %}
+                            </td>
                             <td>{% if u.username != 'admin' and u.id != session['user_id'] %}<form method="POST" action="/admin/delete_user/{{ u.id }}" style="margin:0;"><button type="submit" class="btn btn-sm btn-danger">Remove</button></form>{% else %}<small style="color:var(--muted);">Protected</small>{% endif %}</td>
                         </tr>
                         {% endfor %}
@@ -329,9 +382,42 @@
                 <div class="field-group"><label class="field-label">Recipient</label><select name="recipient"><option value="ALL">All Professors</option>{% for p in professors %}<option value="{{ p.username }}">{{ p.name }} (ID {{ p.username }})</option>{% endfor %}</select></div>
                 <div class="field-group"><label class="field-label">Alert Title</label><input type="text" name="title" required></div>
                 <div class="field-group"><label class="field-label">Message</label><textarea name="message" rows="3" required></textarea></div>
+                <label style="display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:0.85rem;">
+                    <input type="checkbox" name="send_email" value="1">
+                    <span data-en="Also send this alert by email" data-pt="Também enviar este alerta por e-mail">Also send this alert by email</span>
+                </label>
                 <button type="submit" class="btn" style="width:100%;">Send Alert</button>
             </form>
         </div>
+    </div>
+
+    <div class="section-card">
+        <div class="section-header"><h2><span>📨 Secretariat Requests</span> ({{ secretariat_requests|length }})</h2></div>
+        {% if secretariat_requests %}
+            <div class="table-wrap" style="max-height: 320px; overflow-y: auto;">
+                <table>
+                    <thead><tr><th>Professor</th><th>Request</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                        {% for r in secretariat_requests %}
+                        <tr>
+                            <td><strong>{{ r.professor_name }}</strong><br><small>ID {{ r.professor_id }}</small></td>
+                            <td>
+                                <strong>{% if r.request_type == 'add_subject' %}Add subject{% else %}Other adjustment{% endif %}</strong>
+                                {% if r.subject %}<br><small><span>Subject:</span> {{ r.subject }}</small>{% endif %}
+                                <br><small style="white-space:pre-wrap;">{{ r.message }}</small>
+                            </td>
+                            <td style="white-space:nowrap;">{{ r.created_at }}</td>
+                            <td>{% if r.status == 'Pending' %}<span class="pill pill-warn">Pending</span>{% else %}<span class="pill pill-ok">Resolved</span>{% endif %}</td>
+                            <td style="white-space:nowrap;">
+                                {% if r.status == 'Pending' %}<form method="POST" action="/admin/professor_request_status/{{ r.id }}" style="display:inline;"><input type="hidden" name="action" value="resolve"><button type="submit" class="btn btn-sm btn-success">Resolve</button></form>{% endif %}
+                                <form method="POST" action="/admin/professor_request_status/{{ r.id }}" style="display:inline;"><input type="hidden" name="action" value="delete"><button type="submit" class="btn btn-sm btn-danger">Delete</button></form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}<p style="color:var(--muted);">No secretariat requests yet.</p>{% endif %}
     </div>
 
     <!-- SECTION 6: SYSTEM AUDIT LOGS (With real-time JavaScript search filter) -->
@@ -409,6 +495,32 @@
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
     function closeIfClickedOutside(event, id) { if (event.target.id === id) closeModal(id); }
+
+    function updateAdminNotificationBadge() {
+        const unread = document.querySelectorAll('#modal-admin-notifications [data-read="0"]').length;
+        const badge = document.getElementById("admin-notification-count");
+        if (!badge) return;
+        badge.textContent = unread;
+        badge.style.display = unread > 0 ? "inline-block" : "none";
+    }
+
+    function markAdminNotificationRead(notificationId, button) {
+        fetch(`/notifications/mark_read/${notificationId}`, { method: "POST" })
+            .then(response => {
+                if (!response.ok) throw new Error(`Notification update failed (${response.status}).`);
+                return response.json();
+            })
+            .then(() => {
+                const card = document.getElementById(`admin-notification-${notificationId}`);
+                if (!card) return;
+                card.dataset.read = "1";
+                const status = card.querySelector(".admin-notification-status");
+                if (status) status.textContent = window.siteTranslateText ? window.siteTranslateText("Read") : "Read";
+                if (button) button.remove();
+                updateAdminNotificationBadge();
+            })
+            .catch(error => console.error(error));
+    }
 
     // Populates the edit modal with the selected room's current values from the table
     function openEditRoom(id, name, block, capacity, hw, wifi) {

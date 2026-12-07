@@ -2,6 +2,8 @@
 
 [🇺🇸 English](#english) | [🇧🇷 Português](#português)
 
+[Histórico de versões / Version history](CHANGELOG.md)
+
 ---
 
 ## English
@@ -26,20 +28,24 @@ Web system built for my university to manage classroom and lab bookings without 
 **Professors**
 * Search rooms by date, block, floor, capacity, and installed software/hardware.
 * Book single or 2-week recurring shifts (automatically blocks overlapping schedules and past timeslots).
+* Choose from subjects assigned by Administration and request subject or account changes through the secretariat.
 * Report technical issues or request software installations for any room.
 * View announcements and maintenance alerts sent by Administration/IT.
+* Download a PDF of upcoming bookings from the My Bookings window.
 
 **Administration & IT**
 * View professor dashboards and monitor all daily and weekly bookings.
-* Check room usage percentages and idle shifts.
-* Send announcements, restrict rooms under maintenance (auto-notifying affected professors), and resolve IT tickets.
-* Bulk-import users/rooms via `.xlsx`/`.csv` and export a 4-sheet `.xlsx` report for a weekly overview.
+* Assign subjects to professors and review their secretariat requests.
+* Check room usage percentages and idle shifts, with analytics filterable by month.
+* Send in-app announcements with an optional email copy, restrict rooms under maintenance (auto-notifying affected professors), and resolve IT tickets.
+* Require professor email addresses, bulk-import them with professor records, and export a 5-sheet `.xlsx` report including a professor directory.
+* Bulk-import professors with comma-separated subjects and rooms with comma-separated resources via `.xlsx`/`.csv` examples beside each form.
 * Switch the interface between English and Brazilian Portuguese.
 
 ### Tech Stack & Libraries
 
-* **External:** `Flask`, `OpenPyXL`
-* **Python Standard Library:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`
+* **External:** `Flask`, `OpenPyXL`, `ReportLab`
+* **Python Standard Library:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`, `smtplib`, `email`
 * **Front-End:** HTML, CSS (Light/Dark mode), JavaScript
 
 ### How to Run
@@ -55,8 +61,18 @@ Web system built for my university to manage classroom and lab bookings without 
 3. In the editor's terminal, run:
    ```bash
    pip install -r requirements.txt
+   ```
+   Email delivery is optional and requires an SMTP provider. Set these environment variables before starting the app; `SMTP_HOST`, `SMTP_FROM_EMAIL`, username, and password are blank by default:
+   ```powershell
+   $env:SMTP_HOST = ""
+   $env:SMTP_PORT = "587"
+   $env:SMTP_USERNAME = ""
+   $env:SMTP_PASSWORD = ""
+   $env:SMTP_FROM_EMAIL = ""
+   $env:SMTP_USE_TLS = "true"
    python app.py
    ```
+   Use credentials from a test SMTP provider or your authorized mail account. Do not commit real credentials.
 4. Open `http://127.0.0.1:5000` in your browser.
 ### Demo Accounts
 
@@ -90,20 +106,23 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 **Professores**
 * Filtrar salas por data, bloco, andar, capacidade e softwares/equipamentos instalados.
 * Reservar turnos avulsos ou recorrentes por 2 semanas (bloqueia conflitos e horários passados).
+* Escolher disciplinas cadastradas pela Administração e solicitar alterações cadastrais à secretaria.
 * Relatar problemas nas salas ou pedir instalação de softwares para a TI.
 * Visualizar avisos e alertas de manutenção enviados pela Administração/TI.
 
 **Administração e TI**
 * Visualizar os painéis dos professores e acompanhar todas as reservas diárias/semanais.
+* Cadastrar disciplinas para cada professor e acompanhar solicitações enviadas à secretaria.
 * Checar a porcentagem de uso de cada sala e turnos ociosos.
-* Enviar avisos, bloquear salas em manutenção (notificando os professores afetados) e resolver chamados de TI.
-* Importar usuários/salas em lote via `.xlsx`/`.csv` e exportar relatórios em Excel (`.xlsx`) para ter uma visão geral da semana.
+* Enviar avisos no sistema com cópia opcional por e-mail, bloquear salas em manutenção (notificando os professores afetados) e resolver chamados de TI.
+* Exigir e importar e-mails dos professores e exportar um relatório de 5 abas, incluindo o diretório de professores.
+* Importar professores com disciplinas separadas por vírgula e salas com recursos separados por vírgula usando exemplos `.xlsx` ao lado de cada formulário.
 * Alternar a interface entre inglês e português brasileiro.
 
 ### Bibliotecas Utilizadas
 
-* **Externas:** `Flask`, `OpenPyXL`
-* **Nativas do Python:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`
+* **Externas:** `Flask`, `OpenPyXL`, `ReportLab`
+* **Nativas do Python:** `sqlite3`, `datetime`, `csv`, `io`, `json`, `re`, `unicodedata`, `os`, `functools`, `smtplib`, `email`
 * **Front-End:** HTML, CSS (Modo Claro/Escuro), JavaScript
 
 ### Como Rodar
@@ -119,8 +138,18 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 3. No terminal do editor, execute:
    ```bash
    pip install -r requirements.txt
+   ```
+   O envio por e-mail é opcional e precisa de um provedor SMTP. Configure estas variáveis antes de iniciar; `SMTP_HOST`, `SMTP_FROM_EMAIL`, usuário e senha ficam vazios por padrão:
+   ```powershell
+   $env:SMTP_HOST = ""
+   $env:SMTP_PORT = "587"
+   $env:SMTP_USERNAME = ""
+   $env:SMTP_PASSWORD = ""
+   $env:SMTP_FROM_EMAIL = ""
+   $env:SMTP_USE_TLS = "true"
    python app.py
    ```
+   Use as credenciais de um provedor SMTP de testes ou de uma conta de e-mail autorizada. Não envie credenciais reais ao repositório.
 4. Acesse `http://127.0.0.1:5000` no navegador.
 
 | Perfil | Usuário / ID | Senha |
