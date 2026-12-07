@@ -184,6 +184,7 @@
             </button>
             <button type="button" class="nav-btn nav-btn-highlight" onclick="openModal('modal-my-bookings')"><span>My Bookings</span> ({{ my_bookings|length }})</button>
             <button type="button" class="nav-btn nav-btn-ti" onclick="openModal('modal-my-tickets')"><span>My IT Tickets</span> ({{ my_tickets|length }})</button>
+            {% if session['role'] == 'professor' %}<button type="button" class="nav-btn" onclick="openModal('modal-secretariat')"><span>Secretariat Requests</span> ({{ my_professor_requests|length }})</button>{% endif %}
             <button type="button" class="nav-btn" onclick="openModal('modal-change-password')">🔑 Change Password</button>
             {% if session['role'] == 'admin' %}<a href="/admin">Admin Panel</a>{% endif %}
             <a href="/logout">Logout</a>
@@ -413,9 +414,17 @@
                     </div>
                     <div class="field-group">
                         <label class="field-label">Course / Subject Name <span class="req-star">*</span></label>
-                        <input type="text" name="subject" placeholder="e.g., Database Systems, Python Programming..." required>
+                        {% if session['role'] == 'professor' %}
+                            <select name="subject" required {% if not assigned_subjects %}disabled{% endif %}>
+                                <option value="">Select an assigned subject...</option>
+                                {% for subject in assigned_subjects %}<option value="{{ subject }}">{{ subject }}</option>{% endfor %}
+                            </select>
+                            {% if not assigned_subjects %}<small style="color:var(--muted);">No subjects are assigned yet. Submit a request to the secretariat to add one.</small>{% endif %}
+                        {% else %}
+                            <input type="text" name="subject" placeholder="e.g., Database Systems, Python Programming..." required>
+                        {% endif %}
                     </div>
-                    <button type="submit" class="btn" style="width: 100%;"><span>Confirm Booking under ID</span> ({{ session['username'] }})</button>
+                    <button type="submit" class="btn" style="width: 100%;" {% if session['role'] == 'professor' and not assigned_subjects %}disabled{% endif %}><span>Confirm Booking under ID</span> ({{ session['username'] }})</button>
                 </form>
             {% endif %}
         </div>
@@ -469,6 +478,11 @@
 <div id="modal-my-bookings" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-my-bookings')">
     <div class="modal-card">
         <div class="modal-header"><h3><span>My Bookings</span> ({{ session['name'] }})</h3><button type="button" class="modal-close" onclick="closeModal('modal-my-bookings')">&times;</button></div>
+        {% if session['role'] == 'professor' %}
+            <div style="margin-bottom:14px;">
+                <button type="button" class="btn" onclick="downloadMySchedulePdf()"><span>📄 Download Class Schedule PDF</span></button>
+            </div>
+        {% endif %}
         {% for mb in my_bookings %}
             <div class="my-res-item">
                 <div><strong>{{ mb.room_name }} — {{ mb.room_block }}</strong><br><span style="font-size: 0.86rem; color: var(--primary); font-weight: 700;">{{ mb.weekday }}, {{ mb.date_us }} • {{ mb.schedule_label }}</span><br><small style="color: var(--muted);">Subject: {{ mb.subject }}</small></div>
@@ -503,6 +517,46 @@
         </form>
     </div>
 </div>
+
+{% if session['role'] == 'professor' %}
+<div id="modal-secretariat" class="modal-overlay" onclick="closeIfClickedOutside(event, 'modal-secretariat')">
+    <div class="modal-card">
+        <div class="modal-header"><h3>📨 Secretariat Requests</h3><button type="button" class="modal-close" onclick="closeModal('modal-secretariat')">&times;</button></div>
+        <form method="POST" action="/request_secretariat">
+            <input type="hidden" name="return_date" value="{{ date_filter }}">
+            <div class="field-group">
+                <label class="field-label">Request type</label>
+                <select name="request_type" required>
+                    <option value="add_subject">Add a subject to my list</option>
+                    <option value="adjustment">Other</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label class="field-label">Subject to add <small>(required for subject requests)</small></label>
+                <input type="text" name="subject" maxlength="120">
+            </div>
+            <div class="field-group">
+                <label class="field-label">Describe the change you need</label>
+                <textarea name="message" rows="3" maxlength="2000" required></textarea>
+            </div>
+            <button type="submit" class="btn" style="width:100%;">Send Request to Secretariat</button>
+        </form>
+        <hr style="border:0; border-top:1px solid var(--border-card); margin:20px 0;">
+        <h4>My Requests</h4>
+        {% for r in my_professor_requests %}
+            <div class="my-res-item">
+                <div>
+                    <strong>{% if r.request_type == 'add_subject' %}Add subject{% else %}Other{% endif %}</strong>
+                    {% if r.subject %}<br><small><span>Subject:</span> {{ r.subject }}</small>{% endif %}
+                    <br><small style="white-space:pre-wrap;">{{ r.message }}</small>
+                    <br><small style="color:var(--muted);">{{ r.created_at }}</small>
+                </div>
+                <div>{% if r.status == 'Pending' %}<span class="status-pill-pending">Pending</span>{% else %}<span class="status-pill-resolved">Resolved</span>{% endif %}</div>
+            </div>
+        {% else %}<p style="color:var(--muted);">You have not sent any requests yet.</p>{% endfor %}
+    </div>
+</div>
+{% endif %}
 
 <!-- JAVASCRIPT: Python->JS Data Bridge and Client-Side Interactivity -->
 <script>
@@ -680,6 +734,11 @@
     function openModal(id) { document.getElementById(id).classList.add("open"); }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
     function closeIfClickedOutside(event, id) { if (event.target.id === id) closeModal(id); }
+
+    function downloadMySchedulePdf() {
+        const language = localStorage.getItem("room_system_language") === "pt" ? "pt" : "en";
+        window.location.href = `/my_schedule.pdf?lang=${language}`;
+    }
 
     // Populates hidden fields in the IT ticket modal with the clicked card's room details
     function openITModal(roomId, roomName) {

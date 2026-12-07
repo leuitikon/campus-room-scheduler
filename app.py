@@ -7,7 +7,9 @@ import io                       # In-memory file handling (BytesIO / StringIO) w
 import json                     # Converting between Python lists/dicts and JSON text stored in SQLite
 import re                       # Regular expressions (used to extract room numbers and sanitize text)
 import sqlite3                  # Native Python driver for SQLite database communication
+import smtplib                  # SMTP client for optional email alerts
 import unicodedata              # Removing diacritics/accents (e.g., 'São' -> 'Sao')
+from email.message import EmailMessage
 from datetime import date, datetime, timedelta  # Date handling, current timestamps, and +7 day offsets
 from functools import wraps     # Preserves function metadata when creating decorators (@login_required)
 
@@ -21,6 +23,12 @@ from flask import (
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from xml.sax.saxutils import escape
 
 # ==============================================================================
 # GLOBAL APPLICATION SETTINGS
@@ -28,10 +36,34 @@ from openpyxl.utils import get_column_letter
 app = Flask(__name__)  # Instantiate the Flask web application
 app.secret_key = os.getenv("SECRET_KEY", "dev_local_secret_key")  # Cryptographically signs session cookies and flash() messages
 DB_NAME = "rooms.db"   # SQLite physical database file name
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = os.getenv("SMTP_PORT", "587").strip()
+SMTP_USERNAME = os.getenv("SMTP_USERNAME", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", "").strip()
+SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").strip().lower()
+
+
+class EmailConfigurationError(ValueError):
+    """Raised when SMTP settings are missing or invalid."""
 
 # Fixed lists used in both filters and validations
 AVAILABLE_BLOCKS = ["Blue Block", "Red Block", "Beige Block"]
 AVAILABLE_FLOORS = ["Ground Floor", "1st Floor", "2nd Floor"]
+MONTH_OPTIONS = [
+    ("01", "January"),
+    ("02", "February"),
+    ("03", "March"),
+    ("04", "April"),
+    ("05", "May"),
+    ("06", "June"),
+    ("07", "July"),
+    ("08", "August"),
+    ("09", "September"),
+    ("10", "October"),
+    ("11", "November"),
+    ("12", "December"),
+]
 
 # Mapping of indices returned by date.weekday() (0 = Monday ... 6 = Sunday)
 WEEKDAY_NAMES = [
@@ -161,6 +193,68 @@ def now_formatted():
     return datetime.now().strftime("%m/%d/%Y at %H:%M")
 
 
+def is_valid_email(address):
+    """Checks for a required basic mailbox@domain.tld address."""
+    return (
+        bool(address)
+        and (
+            len(address) <= 254
+            and re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address) is not None
+        )
+    )
+
+
+def send_announcement_emails(recipients, title, message):
+    """Sends separate email copies so recipients never see one another's addresses."""
+    if not SMTP_HOST or not SMTP_FROM_EMAIL:
+        raise EmailConfigurationError(
+            "Set SMTP_HOST and SMTP_FROM_EMAIL before enabling email delivery."
+        )
+    if not is_valid_email(SMTP_FROM_EMAIL):
+        raise EmailConfigurationError("SMTP_FROM_EMAIL is not a valid email address.")
+    if bool(SMTP_USERNAME) != bool(SMTP_PASSWORD):
+        raise EmailConfigurationError("Set both SMTP_USERNAME and SMTP_PASSWORD, or leave both blank.")
+    if SMTP_USE_TLS not in {"true", "false", "1", "0", "yes", "no"}:
+        raise EmailConfigurationError("SMTP_USE_TLS must be true or false.")
+
+    try:
+        port = int(SMTP_PORT)
+    except ValueError as exc:
+        raise EmailConfigurationError("SMTP_PORT must be a valid port number.") from exc
+    if not 1 <= port <= 65535:
+        raise EmailConfigurationError("SMTP_PORT must be between 1 and 65535.")
+
+    use_tls = SMTP_USE_TLS in {"true", "1", "yes"}
+    sent_count = 0
+    failures = []
+    with smtplib.SMTP(SMTP_HOST, port, timeout=20) as server:
+        if use_tls:
+            server.starttls()
+        if SMTP_USERNAME:
+            server.login(SMTP_USERNAME, SMTP_PASSWORD)
+
+        for recipient in recipients:
+            email = recipient["email"]
+            if not is_valid_email(email):
+                failures.append("invalid recipient address")
+                continue
+            email_message = EmailMessage()
+            email_message["From"] = SMTP_FROM_EMAIL
+            email_message["To"] = email
+            email_message["Subject"] = title
+            email_message.set_content(f"{message}\n\nSent by the Campus Room Scheduler.")
+            try:
+                refused = server.send_message(email_message)
+            except (smtplib.SMTPException, OSError) as exc:
+                failures.append(type(exc).__name__)
+            else:
+                if refused:
+                    failures.append("recipient refused")
+                else:
+                    sent_count += 1
+    return sent_count, failures
+
+
 def has_schedule_passed(date_obj, schedule_code):
     """Prevents retroactive bookings: checks if the date is in the past or today's start time has passed."""
     now = datetime.now()
@@ -206,9 +300,13 @@ def init_db():
                 username TEXT UNIQUE NOT NULL,
                 password TEXT NOT NULL,
                 name TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('admin', 'professor'))
+                role TEXT NOT NULL CHECK(role IN ('admin', 'professor')),
+                email TEXT NOT NULL DEFAULT ''
             )
         """)
+        user_columns = [row["name"] for row in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "email" not in user_columns:
+            conn.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
         # Rooms and labs table ('resources' stores a JSON array)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS rooms (
@@ -247,6 +345,24 @@ def init_db():
                 FOREIGN KEY (room_id) REFERENCES rooms (id)
             )
         """)
+        subjects_table_existed = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'professor_subjects'"
+        ).fetchone() is not None
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS professor_subjects (
+                professor_username TEXT NOT NULL,
+                subject TEXT NOT NULL COLLATE NOCASE,
+                PRIMARY KEY (professor_username, subject)
+            )
+        """)
+        if not subjects_table_existed:
+            conn.execute("""
+                INSERT OR IGNORE INTO professor_subjects (professor_username, subject)
+                SELECT u.username, TRIM(b.subject)
+                FROM users u
+                JOIN bookings b ON b.professor_id = u.username
+                WHERE u.role = 'professor' AND TRIM(b.subject) != ''
+            """)
         # IT support tickets and software installation requests table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS it_tickets (
@@ -272,6 +388,19 @@ def init_db():
                 message TEXT NOT NULL,
                 created_at TEXT NOT NULL,
                 read_by TEXT NOT NULL DEFAULT '[]'
+            )
+        """)
+        # Requests from professors to the academic secretariat / administration
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS professor_requests (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                professor_id TEXT NOT NULL,
+                professor_name TEXT NOT NULL,
+                request_type TEXT NOT NULL,
+                subject TEXT NOT NULL DEFAULT '',
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'Pending'
             )
         """)
         # Audit trail table for administrative and security actions
@@ -382,23 +511,29 @@ def load_user_notifications(conn, username):
     return notif_list, unread_count, unread_restrictions
 
 
-def read_spreadsheet_rows(file_storage):
-    """Reads .xlsx (openpyxl) or .csv (csv.reader) uploads and returns (normalized_headers, data_rows)."""
+def read_spreadsheet_rows(file_storage, import_type=None):
+    """Reads the best matching import table from a CSV or any sheet in an Excel workbook."""
     filename = (file_storage.filename or "").lower()
     content = file_storage.read()  # Reads raw bytes uploaded via HTML form
 
     if not content:
         raise ValueError("The uploaded file is empty.")
 
-    raw_rows = []
+    candidate_sheets = []
 
     if filename.endswith(".xlsx"):
-        wb = load_workbook(io.BytesIO(content), data_only=True)  # Opens Excel workbook directly from RAM
-        ws = wb.active
-        for row in ws.iter_rows(values_only=True):
-            values = [str(cell).strip() if cell is not None else "" for cell in row]
-            if any(values):  # Skips completely blank rows
-                raw_rows.append(values)
+        wb = load_workbook(io.BytesIO(content), data_only=True, read_only=True)
+        try:
+            for ws in wb.worksheets:
+                raw_rows = []
+                for row in ws.iter_rows(values_only=True):
+                    values = [str(cell).strip() if cell is not None else "" for cell in row]
+                    if any(values):
+                        raw_rows.append(values)
+                if raw_rows:
+                    candidate_sheets.append(raw_rows)
+        finally:
+            wb.close()
     elif filename.endswith(".csv"):
         try:
             text = content.decode("utf-8-sig")  # UTF-8 with BOM support (modern Excel standard)
@@ -409,18 +544,68 @@ def read_spreadsheet_rows(file_storage):
         first_line = text.splitlines()[0] if text.splitlines() else ""
         delimiter = ";" if first_line.count(";") >= first_line.count(",") else ","
         reader = csv.reader(io.StringIO(text), delimiter=delimiter)
+        raw_rows = []
         for row in reader:
             values = [str(cell).strip() for cell in row]
             if any(values):
                 raw_rows.append(values)
+        if raw_rows:
+            candidate_sheets.append(raw_rows)
     else:
         raise ValueError("Invalid format. Please upload an .xlsx (Excel) or .csv file.")
 
-    if len(raw_rows) < 2:
+    field_aliases = {
+        "users": {
+            "name": {"name", "professor", "user", "fullname"},
+            "username": {"username", "idusername", "login", "id", "registration"},
+            "email": {"email", "emailaddress", "mail"},
+            "password": {"password", "temporarypassword", "pass", "senha"},
+            "role": {"role", "type", "profile"},
+            "subjects": {"subjects", "subject", "courses", "disciplines"},
+        },
+        "rooms": {
+            "name": {"name", "room", "roomname"},
+            "block": {"block", "building"},
+            "capacity": {"capacity", "seats"},
+            "hardware": {"pcspecs", "hardware", "computers"},
+            "wifi": {"wifi", "network", "internet"},
+            "resources": {"resources", "software", "equipment"},
+        },
+    }
+    required_fields = {
+        "users": {"name", "username", "email", "password"},
+        "rooms": {"name", "block", "capacity", "hardware", "wifi"},
+    }
+    aliases = field_aliases.get(import_type)
+    required = required_fields.get(import_type, set())
+
+    best_match = None
+    best_score = -1
+    for raw_rows in candidate_sheets:
+        for header_index, raw_header in enumerate(raw_rows):
+            normalized_header = [normalize_text(col) for col in raw_header]
+            matched_fields = {
+                field
+                for field, names in (aliases or {}).items()
+                if any(column in names for column in normalized_header)
+            }
+            if required and not required.issubset(matched_fields):
+                continue
+            score = len(matched_fields) * 100 - (len(normalized_header) - len(matched_fields))
+            if score > best_score:
+                best_match = (normalized_header, raw_rows[header_index + 1:])
+                best_score = score
+
+    if best_match is None:
+        raw_rows = next((rows for rows in candidate_sheets if rows), [])
+        if len(raw_rows) < 2:
+            raise ValueError("The spreadsheet must contain a header row and at least 1 data row.")
+        best_match = ([normalize_text(col) for col in raw_rows[0]], raw_rows[1:])
+
+    headers, data = best_match
+    if not data:
         raise ValueError("The spreadsheet must contain a header row and at least 1 data row.")
 
-    headers = [normalize_text(col) for col in raw_rows[0]]
-    data = raw_rows[1:]
     return headers, data
 
 
@@ -699,6 +884,19 @@ def index():
             ORDER BY t.id DESC
         """, (session["username"],)).fetchall()
 
+        assigned_subject_rows = conn.execute("""
+            SELECT subject
+            FROM professor_subjects
+            WHERE professor_username = ?
+            ORDER BY subject COLLATE NOCASE
+        """, (session["username"],)).fetchall()
+
+        my_professor_requests = conn.execute("""
+            SELECT * FROM professor_requests
+            WHERE professor_id = ?
+            ORDER BY id DESC
+        """, (session["username"],)).fetchall()
+
         notifications, unread_count, unread_restrictions = load_user_notifications(conn, session["username"])
 
         # Fetches all bookings from Monday to Saturday at once when Weekly View is active
@@ -862,9 +1060,157 @@ def index():
         available_rooms_today=available_rooms_today,
         my_bookings=my_bookings,
         my_tickets=my_tickets_rows,
+        assigned_subjects=[row["subject"] for row in assigned_subject_rows],
+        my_professor_requests=my_professor_requests,
         notifications=notifications,
         unread_count=unread_count,
         unread_restrictions=unread_restrictions
+    )
+
+
+@app.route("/my_schedule.pdf")
+@login_required
+def download_my_schedule_pdf():
+    """Downloads the logged-in professor's upcoming room schedule as a PDF."""
+    language = "pt" if request.args.get("lang") == "pt" else "en"
+    today_iso = date.today().isoformat()
+
+    with get_db() as conn:
+        bookings = conn.execute("""
+            SELECT b.date, b.shift, b.schedule_code, b.schedule_label,
+                   b.professor_name, b.subject,
+                   r.name AS room_name, r.block AS room_block
+            FROM bookings b
+            JOIN rooms r ON r.id = b.room_id
+            WHERE b.professor_id = ? AND b.date >= ?
+            ORDER BY b.date ASC,
+                     CASE b.shift WHEN 'Morning' THEN 0 WHEN 'Afternoon' THEN 1 ELSE 2 END,
+                     r.name ASC
+        """, (session["username"], today_iso)).fetchall()
+
+    labels = {
+        "title": "Minha programação de aulas" if language == "pt" else "My Class Schedule",
+        "subject": "Disciplina" if language == "pt" else "Subject",
+        "room": "Sala / bloco" if language == "pt" else "Room / Block",
+        "professor": "Professor(a)" if language == "pt" else "Professor",
+        "shift": "Turno" if language == "pt" else "Shift",
+        "day": "Dia / data" if language == "pt" else "Day / Date",
+        "time": "Horário" if language == "pt" else "Schedule",
+        "empty": "Você não tem aulas futuras reservadas." if language == "pt" else "You have no upcoming booked classes.",
+    }
+    weekday_names = (
+        ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+        if language == "pt"
+        else WEEKDAY_NAMES
+    )
+    shift_names = (
+        {"Morning": "Manhã", "Afternoon": "Tarde", "Evening": "Noite"}
+        if language == "pt"
+        else {"Morning": "Morning", "Afternoon": "Afternoon", "Evening": "Evening"}
+    )
+
+    output = io.BytesIO()
+    document = SimpleDocTemplate(
+        output,
+        pagesize=landscape(A4),
+        rightMargin=14 * mm,
+        leftMargin=14 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=labels["title"],
+        pageCompression=0
+    )
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="ScheduleCell",
+        parent=styles["BodyText"],
+        fontName="Helvetica",
+        fontSize=8,
+        leading=10
+    ))
+    styles.add(ParagraphStyle(
+        name="ScheduleHeader",
+        parent=styles["BodyText"],
+        fontName="Helvetica-Bold",
+        fontSize=8,
+        leading=10,
+        textColor=colors.white
+    ))
+
+    story = [
+        Paragraph(escape(labels["title"]), styles["Title"]),
+        Paragraph(
+            escape(session["name"]) + " (ID: " + escape(session["username"]) + ")",
+            styles["BodyText"]
+        ),
+        Spacer(1, 8 * mm)
+    ]
+    headers = [
+        labels["subject"],
+        labels["room"],
+        labels["professor"],
+        labels["shift"],
+        labels["day"],
+        labels["time"]
+    ]
+    table_data = [[Paragraph(escape(header), styles["ScheduleHeader"]) for header in headers]]
+
+    for booking in bookings:
+        booking_date = parse_iso_date(booking["date"])
+        date_text = (
+            booking_date.strftime("%d/%m/%Y")
+            if language == "pt"
+            else booking_date.strftime("%m/%d/%Y")
+        )
+        day_text = f"{weekday_names[booking_date.weekday()]}, {date_text}"
+        schedule_info = SCHEDULE_OPTIONS.get(booking["schedule_code"])
+        if language == "pt" and schedule_info:
+            class_count = schedule_info["classes"].split()[0]
+            schedule_text = (
+                f"{shift_names.get(booking['shift'], booking['shift'])} — "
+                f"{class_count} aulas ({schedule_info['interval']})"
+            )
+        else:
+            schedule_text = booking["schedule_label"]
+        row = [
+            booking["subject"],
+            f"{booking['room_name']} — {booking['room_block']}",
+            booking["professor_name"],
+            shift_names.get(booking["shift"], booking["shift"]),
+            day_text,
+            schedule_text
+        ]
+        table_data.append([
+            Paragraph(escape(str(value)).replace("\n", "<br/>"), styles["ScheduleCell"])
+            for value in row
+        ])
+
+    if bookings:
+        schedule_table = Table(
+            table_data,
+            colWidths=[44 * mm, 43 * mm, 43 * mm, 25 * mm, 45 * mm, 64 * mm],
+            repeatRows=1
+        )
+        schedule_table.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1d4ed8")),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f1f5f9")]),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.append(schedule_table)
+    else:
+        story.append(Paragraph(escape(labels["empty"]), styles["BodyText"]))
+
+    document.build(story)
+    output.seek(0)
+    return Response(
+        output.getvalue(),
+        mimetype="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="class_schedule.pdf"'}
     )
 
 
@@ -921,6 +1267,18 @@ def book_room():
             log_notification(conn, professor_id, "booking_error", "❌ Booking Failed", err_msg)
             flash(err_msg, "error")
             return redirect(url_for("index", date=date_str))
+
+        if session.get("role") == "professor":
+            assigned_subject = conn.execute(
+                """SELECT 1 FROM professor_subjects
+                   WHERE professor_username = ? AND subject COLLATE BINARY = ?""",
+                (professor_id, subject)
+            ).fetchone()
+            if not assigned_subject:
+                err_msg = "Please select a subject assigned to your account."
+                log_notification(conn, professor_id, "booking_error", "❌ Booking Failed", err_msg)
+                flash(err_msg, "error")
+                return redirect(url_for("index", date=date_str))
 
         room_location = f"{room_info['name']} ({room_info['block']})"
 
@@ -1074,6 +1432,68 @@ def request_it():
     return redirect(url_for("index", date=return_date))
 
 
+@app.route("/request_secretariat", methods=["POST"])
+@login_required
+def request_secretariat():
+    """Records a professor's subject or account-adjustment request for administrators."""
+    return_date = request.form.get("return_date", date.today().isoformat())
+    if session.get("role") != "professor":
+        flash("Only professors can submit secretariat requests.", "error")
+        return redirect(url_for("index", date=return_date))
+
+    request_type = request.form.get("request_type", "").strip()
+    subject = request.form.get("subject", "").strip()
+    message = request.form.get("message", "").strip()
+    if request_type not in ("add_subject", "adjustment"):
+        flash("Please select a valid request type.", "error")
+        return redirect(url_for("index", date=return_date))
+    if not message or len(message) > 2000 or len(subject) > 120:
+        flash("Please provide a message (up to 2000 characters) and a subject up to 120 characters.", "error")
+        return redirect(url_for("index", date=return_date))
+    if request_type == "add_subject" and not subject:
+        flash("Enter the subject you would like added.", "error")
+        return redirect(url_for("index", date=return_date))
+
+    request_title = "Subject assignment request" if request_type == "add_subject" else "Account adjustment request"
+    request_details = f"{session['name']} (ID {session['username']})"
+    if subject:
+        request_details += f"\n{subject}"
+    request_details += f"\n{message}"
+
+    with get_db() as conn:
+        conn.execute(
+            """INSERT INTO professor_requests
+               (professor_id, professor_name, request_type, subject, message, created_at, status)
+               VALUES (?, ?, ?, ?, ?, ?, 'Pending')""",
+            (
+                session["username"],
+                session["name"],
+                request_type,
+                subject,
+                message,
+                now_formatted()
+            )
+        )
+        admins = conn.execute("SELECT username FROM users WHERE role = 'admin'").fetchall()
+        for admin in admins:
+            log_notification(
+                conn,
+                admin["username"],
+                "admin_notice",
+                f"📨 {request_title}",
+                request_details
+            )
+        log_audit(
+            conn,
+            "Secretariat Requests",
+            "Professor Request Submitted",
+            f"{session['name']} (ID {session['username']}) submitted: {request_title}. {request_details}"
+        )
+
+    flash("Request sent to academic administration. Track it under 'Secretariat Requests'.", "success")
+    return redirect(url_for("index", date=return_date))
+
+
 # ==============================================================================
 # ADMINISTRATIVE PANEL ROUTES (ANALYTICS, BULK IMPORT, AUDIT, EXCEL, AND CRUD)
 # ==============================================================================
@@ -1088,10 +1508,26 @@ def admin_panel():
     analysis_shift = request.args.get("analysis_shift", "").strip()
     analysis_block = request.args.get("analysis_block", "").strip()
     analysis_floor = request.args.get("analysis_floor", "").strip()
+    analysis_month = request.args.get("analysis_month", "").strip()
+    valid_months = {month for month, _ in MONTH_OPTIONS}
+    if analysis_month and analysis_month not in valid_months:
+        return "Invalid month filter.", 400
 
     with get_db() as conn:
         room_rows = conn.execute("SELECT * FROM rooms ORDER BY name, block").fetchall()
-        user_rows = conn.execute("SELECT id, username, name, role FROM users ORDER BY role, name").fetchall()
+        user_rows = conn.execute(
+            "SELECT id, username, name, role, email FROM users ORDER BY role, name"
+        ).fetchall()
+        subject_rows = conn.execute("""
+            SELECT professor_username, subject
+            FROM professor_subjects
+            ORDER BY subject COLLATE NOCASE
+        """).fetchall()
+        secretariat_request_rows = conn.execute("""
+            SELECT * FROM professor_requests
+            ORDER BY CASE WHEN status = 'Pending' THEN 0 ELSE 1 END, id DESC
+            LIMIT 100
+        """).fetchall()
         daily_bookings_rows = conn.execute("""
             SELECT b.*, r.name AS room_name, r.block AS room_block
             FROM bookings b
@@ -1127,6 +1563,16 @@ def admin_panel():
             LIMIT 80
         """).fetchall()
 
+    subjects_by_professor = {}
+    for row in subject_rows:
+        subjects_by_professor.setdefault(row["professor_username"], []).append(row["subject"])
+
+    users = []
+    for row in user_rows:
+        user = dict(row)
+        user["subjects"] = subjects_by_professor.get(user["username"], [])
+        users.append(user)
+
     rooms = []
     for r in room_rows:
         rooms.append({
@@ -1142,12 +1588,17 @@ def admin_panel():
             "maintenance_reason": r["maintenance_reason"] or ""
         })
 
-    # Global counters by shift and by block
+    analytics_bookings = [
+        b for b in all_bookings_rows
+        if not analysis_month or b["date"][5:7] == analysis_month
+    ]
+
+    # Counters reflect the selected month when one is specified.
     shift_counts = {"Morning": 0, "Afternoon": 0, "Evening": 0}
     block_counts = {b: 0 for b in AVAILABLE_BLOCKS}
     block_shift_counts = {(b, s): 0 for b in AVAILABLE_BLOCKS for s in ["Morning", "Afternoon", "Evening"]}
 
-    for b in all_bookings_rows:
+    for b in analytics_bookings:
         if b["shift"] in shift_counts:
             shift_counts[b["shift"]] += 1
         if b["room_block"] in block_counts:
@@ -1165,7 +1616,7 @@ def admin_panel():
     scoped_room_ids = {r["id"] for r in scoped_rooms}
 
     scoped_bookings = [
-        b for b in all_bookings_rows
+        b for b in analytics_bookings
         if b["room_id"] in scoped_room_ids
         and (not analysis_shift or b["shift"] == analysis_shift)
     ]
@@ -1224,7 +1675,8 @@ def admin_panel():
     filter_desc_parts = [
         f"Shift: {analysis_shift}" if analysis_shift else "All Shifts",
         analysis_block if analysis_block else "All Blocks",
-        analysis_floor if analysis_floor else "All Floors"
+        analysis_floor if analysis_floor else "All Floors",
+        f"Month: {dict(MONTH_OPTIONS)[analysis_month]}" if analysis_month else "All Months"
     ]
     analysis_filter_desc = " • ".join(filter_desc_parts)
 
@@ -1250,12 +1702,12 @@ def admin_panel():
         "least_used_combo": least_used_combo
     }
 
-    professors_list = [u for u in user_rows if u["role"] == "professor"]
+    professors_list = [u for u in users if u["role"] == "professor"]
 
     return render_template(
         "admin.html",
         rooms=rooms,
-        users=user_rows,
+        users=users,
         professors=professors_list,
         blocks=AVAILABLE_BLOCKS,
         floors=AVAILABLE_FLOORS,
@@ -1264,7 +1716,10 @@ def admin_panel():
         analysis_shift=analysis_shift,
         analysis_block=analysis_block,
         analysis_floor=analysis_floor,
+        analysis_month=analysis_month,
+        months=MONTH_OPTIONS,
         it_tickets=ticket_rows,
+        secretariat_requests=secretariat_request_rows,
         analytics=analytics,
         notifications=admin_notifications,
         unread_count=admin_unread_count,
@@ -1282,10 +1737,10 @@ def download_import_template(template_type):
 
     if template_type == "users":
         ws.title = "Users Template"
-        headers = ["name", "username", "password", "role"]
+        headers = ["name", "username", "email", "temporary password", "role", "subjects"]
         examples = [
-            ["Prof. Robert Taylor", "202601", "prof123", "professor"],
-            ["Prof. Emily Clark", "202602", "prof123", "professor"],
+            ["Prof. Robert Taylor", "202601", "robert.taylor@example.com", "temporary123", "professor", "Database Systems, Python Programming"],
+            ["Prof. Emily Clark", "202602", "emily.clark@example.com", "temporary123", "professor", "Biology, Chemistry"],
         ]
         filename = "import_template_users.xlsx"
     elif template_type == "rooms":
@@ -1339,7 +1794,7 @@ def bulk_import():
         return redirect(url_for("admin_panel"))
 
     try:
-        headers, data = read_spreadsheet_rows(uploaded_file)
+        headers, data = read_spreadsheet_rows(uploaded_file, import_type)
     except Exception as exc:
         flash(f"Error reading spreadsheet: {exc}", "error")
         return redirect(url_for("admin_panel"))
@@ -1353,29 +1808,78 @@ def bulk_import():
             # Maps column indices while accepting common header synonyms
             idx_name = next((i for i, c in enumerate(headers) if c in ("name", "professor", "user", "fullname")), None)
             idx_user = next((i for i, c in enumerate(headers) if c in ("username", "login", "id", "registration")), None)
-            idx_pass = next((i for i, c in enumerate(headers) if c in ("password", "pass", "senha")), None)
+            idx_email = next((i for i, c in enumerate(headers) if c in ("email", "emailaddress", "mail")), None)
+            idx_pass = next(
+                (i for i, c in enumerate(headers) if c in ("password", "temporarypassword", "pass", "senha")),
+                None
+            )
             idx_role = next((i for i, c in enumerate(headers) if c in ("role", "type", "profile")), None)
+            idx_subjects = next(
+                (i for i, c in enumerate(headers) if c in ("subjects", "subject", "courses", "disciplines")),
+                None
+            )
 
-            if idx_name is None or idx_user is None or idx_pass is None:
-                flash("Invalid user headers. Required columns: name, username (or id), password.", "error")
+            if idx_name is None or idx_user is None or idx_email is None or idx_pass is None:
+                flash(
+                    "Invalid user headers. Required columns: name, username (or id), email, temporary password.",
+                    "error"
+                )
                 return redirect(url_for("admin_panel"))
 
             for row_num, row in enumerate(data, start=2):
                 name = row[idx_name].strip() if idx_name < len(row) else ""
                 username_u = row[idx_user].strip() if idx_user < len(row) else ""
+                email_u = row[idx_email].strip() if idx_email is not None and idx_email < len(row) else ""
                 password_u = row[idx_pass].strip() if idx_pass < len(row) else ""
                 role_raw = normalize_text(row[idx_role]) if (idx_role is not None and idx_role < len(row)) else "professor"
                 role_u = "admin" if role_raw in ("admin", "administrator") else "professor"
+                raw_subjects = row[idx_subjects].strip() if (idx_subjects is not None and idx_subjects < len(row)) else ""
+                subjects = []
+                seen_subjects = set()
+                for subject in re.split(r"[,;\n]", raw_subjects):
+                    subject = subject.strip()
+                    if not subject:
+                        continue
+                    if len(subject) > 120:
+                        subjects = None
+                        break
+                    normalized_subject = subject.casefold()
+                    if normalized_subject not in seen_subjects:
+                        seen_subjects.add(normalized_subject)
+                        subjects.append(subject)
 
-                if not all([name, username_u, password_u]):
-                    errors.append(f"Row {row_num}: blank name, username, or password.")
+                if not all([name, username_u]):
+                    errors.append(f"Row {row_num}: blank name or username.")
+                    continue
+                if not is_valid_email(email_u):
+                    errors.append(f"Row {row_num}: a valid email address is required.")
+                    continue
+                if subjects is None or len(raw_subjects) > 4000:
+                    errors.append(f"Row {row_num}: invalid subjects (each must be 120 characters or fewer).")
+                    continue
+
+                existing_user = conn.execute(
+                    "SELECT 1 FROM users WHERE username = ?",
+                    (username_u,)
+                ).fetchone()
+                if existing_user:
+                    duplicates += 1
+                    continue
+
+                if not password_u:
+                    errors.append(f"Row {row_num}: blank temporary password.")
                     continue
 
                 try:
                     conn.execute(
-                        "INSERT INTO users (username, password, name, role) VALUES (?, ?, ?, ?)",
-                        (username_u, password_u, name, role_u)
+                        "INSERT INTO users (username, password, name, role, email) VALUES (?, ?, ?, ?, ?)",
+                        (username_u, password_u, name, role_u, email_u)
                     )
+                    if role_u == "professor" and subjects:
+                        conn.executemany(
+                            "INSERT INTO professor_subjects (professor_username, subject) VALUES (?, ?)",
+                            [(username_u, subject) for subject in subjects]
+                        )
                     inserted += 1
                 except sqlite3.IntegrityError:
                     # UNIQUE(username) violated: skip duplicate without aborting the batch
@@ -1465,18 +1969,33 @@ def bulk_import():
 @app.route("/admin/send_alert", methods=["POST"])
 @admin_required
 def send_alert():
-    """Sends broadcast ('ALL') or individual announcements via the Notification Center."""
+    """Sends in-app announcements and optionally copies them to professor emails."""
     recipient = request.form.get("recipient", "ALL").strip()
-    title = request.form.get("title", "").strip()
+    title = " ".join(request.form.get("title", "").split())
     message = request.form.get("message", "").strip()
+    send_email = request.form.get("send_email") == "1"
 
     if not title or not message:
         flash("Please enter both a title and a message for the alert.", "error")
         return redirect(url_for("admin_panel"))
 
-    target_txt = "all professors" if recipient == "ALL" else f"ID {recipient}"
-
     with get_db() as conn:
+        if recipient == "ALL":
+            professor_rows = conn.execute(
+                "SELECT username, name, email FROM users WHERE role = 'professor' ORDER BY name"
+            ).fetchall()
+            target_txt = "all professors"
+        else:
+            professor = conn.execute(
+                "SELECT username, name, email FROM users WHERE username = ? AND role = 'professor'",
+                (recipient,)
+            ).fetchone()
+            if not professor:
+                flash("Select a valid professor as the alert recipient.", "error")
+                return redirect(url_for("admin_panel"))
+            professor_rows = [professor]
+            target_txt = f"ID {recipient}"
+
         log_notification(conn, recipient, "admin_notice", f"📢 {title}", message)
         log_audit(
             conn,
@@ -1485,21 +2004,83 @@ def send_alert():
             f"Sent alert '{title}' to {target_txt}."
         )
 
-    flash(f"Alert sent successfully to {target_txt}!", "success")
+    if not send_email:
+        flash(f"Alert sent successfully to {target_txt}!", "success")
+        return redirect(url_for("admin_panel"))
+
+    email_recipients = [
+        {"name": row["name"], "email": row["email"]}
+        for row in professor_rows
+        if row["email"]
+    ]
+    missing_email_count = len(professor_rows) - len(email_recipients)
+    if not email_recipients:
+        flash(
+            f"In-app alert sent to {target_txt}, but no recipient has an email address saved.",
+            "error"
+        )
+        return redirect(url_for("admin_panel"))
+
+    try:
+        sent_count, failures = send_announcement_emails(email_recipients, title, message)
+    except EmailConfigurationError as exc:
+        with get_db() as conn:
+            log_audit(conn, "Communication", "Email Alert Not Sent", str(exc))
+        flash(f"In-app alert sent, but email was not sent: {exc}", "error")
+    except (smtplib.SMTPException, OSError):
+        with get_db() as conn:
+            log_audit(conn, "Communication", "Email Alert Delivery Failed", "SMTP connection or authentication failed.")
+        flash("In-app alert sent, but email delivery failed. Check the SMTP server settings.", "error")
+    else:
+        delivery_note = (
+            f"; {missing_email_count} professor(s) had no saved email address"
+            if missing_email_count else ""
+        )
+        with get_db() as conn:
+            log_audit(
+                conn,
+                "Communication",
+                "Email Alert Delivery",
+                f"Email sent to {sent_count} professor(s); {len(failures)} delivery failure(s); "
+                f"{missing_email_count} missing address(es)."
+            )
+        if failures:
+            flash(
+                f"In-app alert sent to {target_txt}; email sent to {sent_count} professor(s), "
+                f"with {len(failures)} delivery failure(s){delivery_note}.",
+                "error" if sent_count == 0 else "success"
+            )
+        else:
+            flash(
+                f"Alert sent to {target_txt} in the app and by email to {sent_count} professor(s){delivery_note}.",
+                "success"
+            )
     return redirect(url_for("admin_panel"))
 
 
 @app.route("/admin/export_report", methods=["GET"])
 @admin_required
 def export_report():
-    """Generates a 4-sheet Excel report: Usage/Idleness, Bookings, IT Tickets, and Audit Logs."""
+    """Generates the room, booking, professor, IT ticket, and audit reports."""
     with get_db() as conn:
         room_rows = conn.execute("SELECT * FROM rooms ORDER BY name, block").fetchall()
         booking_rows = conn.execute("""
-            SELECT b.*, r.name AS room_name, r.block AS room_block
+            SELECT b.*, r.name AS room_name, r.block AS room_block, u.email AS professor_email
             FROM bookings b
             JOIN rooms r ON r.id = b.room_id
+            LEFT JOIN users u ON u.username = b.professor_id
             ORDER BY b.date ASC, r.name ASC
+        """).fetchall()
+        professor_rows = conn.execute("""
+            SELECT username, name, email
+            FROM users
+            WHERE role = 'professor'
+            ORDER BY name COLLATE NOCASE
+        """).fetchall()
+        professor_subject_rows = conn.execute("""
+            SELECT professor_username, subject
+            FROM professor_subjects
+            ORDER BY subject COLLATE NOCASE
         """).fetchall()
         ticket_rows = conn.execute("""
             SELECT t.*, r.name AS room_name, r.block AS room_block
@@ -1520,7 +2101,10 @@ def export_report():
     # Sheet 1: Usage & Idleness
     ws_usage = wb.active
     ws_usage.title = "Usage & Idleness Metrics"
-    headers_usage = ["Room", "Block", "Floor", "Capacity", "Status", "Total Bookings", "Share %", "Hardware", "Wi-Fi"]
+    headers_usage = [
+        "Room", "Block", "Floor", "Capacity", "Status", "Total Bookings", "Share %",
+        "Hardware", "Wi-Fi", "Resources"
+    ]
     rows_usage = []
     sorted_rooms = sorted(room_rows, key=lambda r: (-count_by_room.get(r["id"], 0), r["name"]))
     for r in sorted_rooms:
@@ -1536,13 +2120,17 @@ def export_report():
             count,
             pct,
             r["pc_specs"],
-            r["wifi"]
+            r["wifi"],
+            ", ".join(json.loads(r["resources"]))
         ])
     populate_excel_sheet(ws_usage, "OVERALL ROOM USAGE & IDLENESS REPORT", headers_usage, rows_usage)
 
     # Sheet 2: Complete Booking History
     ws_bookings = wb.create_sheet(title="Complete Booking History")
-    headers_bookings = ["Date", "Weekday", "Room", "Block", "Shift", "Schedule", "Professor", "ID", "Subject"]
+    headers_bookings = [
+        "Date", "Weekday", "Room", "Block", "Shift", "Schedule",
+        "Professor", "ID", "Professor Email", "Subject"
+    ]
     rows_bookings = []
     for b in booking_rows:
         d_obj = parse_iso_date(b["date"])
@@ -1555,11 +2143,30 @@ def export_report():
             b["schedule_label"],
             b["professor_name"],
             b["professor_id"],
+            b["professor_email"] or "",
             b["subject"]
         ])
     populate_excel_sheet(ws_bookings, "COMPLETE ROOM BOOKING HISTORY", headers_bookings, rows_bookings)
 
-    # Sheet 3: IT Support Tickets
+    subjects_by_professor = {}
+    for row in professor_subject_rows:
+        subjects_by_professor.setdefault(row["professor_username"], []).append(row["subject"])
+
+    # Sheet 3: Professor Directory
+    ws_professors = wb.create_sheet(title="Professor Directory")
+    headers_professors = ["Professor", "ID / Username", "Email", "Subjects"]
+    rows_professors = [
+        [
+            professor["name"],
+            professor["username"],
+            professor["email"] or "",
+            ", ".join(subjects_by_professor.get(professor["username"], []))
+        ]
+        for professor in professor_rows
+    ]
+    populate_excel_sheet(ws_professors, "PROFESSOR DIRECTORY", headers_professors, rows_professors)
+
+    # Sheet 4: IT Support Tickets
     ws_it = wb.create_sheet(title="IT Support Tickets")
     headers_it = ["Date", "Room", "Block", "Type", "Request / Issue", "Details", "Professor", "ID", "Status"]
     rows_it = []
@@ -1577,7 +2184,7 @@ def export_report():
         ])
     populate_excel_sheet(ws_it, "IT SUPPORT TICKETS & SOFTWARE REQUESTS", headers_it, rows_it)
 
-    # Sheet 4: Audit Logs
+    # Sheet 5: Audit Logs
     ws_logs = wb.create_sheet(title="System Audit Logs")
     headers_logs = ["Timestamp", "Actor", "ID / Username", "Category", "Action", "Details"]
     rows_logs = [
@@ -1680,6 +2287,7 @@ def new_user():
     username = request.form.get("username", "").strip()
     password = request.form.get("password", "").strip()
     role = request.form.get("role", "professor").strip()
+    email = request.form.get("email", "").strip()
 
     if role not in ("professor", "admin"):
         role = "professor"
@@ -1687,12 +2295,15 @@ def new_user():
     if not all([name, username, password]):
         flash("Please fill in Full Name, ID/Username, and Password to register the user.", "error")
         return redirect(url_for("admin_panel"))
+    if not is_valid_email(email):
+        flash("A valid email address is required.", "error")
+        return redirect(url_for("admin_panel"))
 
     try:
         with get_db() as conn:
             conn.execute(
-                "INSERT INTO users (username, password, name, role) VALUES (?, ?, ?, ?)",
-                (username, password, name, role)
+                "INSERT INTO users (username, password, name, role, email) VALUES (?, ?, ?, ?, ?)",
+                (username, password, name, role, email)
             )
             log_audit(
                 conn,
@@ -1705,6 +2316,87 @@ def new_user():
     except sqlite3.IntegrityError:
         flash(f"A user with ID/username '{username}' already exists.", "error")
 
+    return redirect(url_for("admin_panel"))
+
+
+@app.route("/admin/update_user_email/<int:user_id>", methods=["POST"])
+@admin_required
+def update_user_email(user_id):
+    """Updates the email address for a professor account."""
+    email = request.form.get("email", "").strip()
+    if not is_valid_email(email):
+        flash("A valid email address is required.", "error")
+        return redirect(url_for("admin_panel"))
+
+    with get_db() as conn:
+        user = conn.execute(
+            "SELECT username, name, role FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+        if not user or user["role"] != "professor":
+            flash("Email addresses can only be updated for existing professors.", "error")
+            return redirect(url_for("admin_panel"))
+
+        conn.execute("UPDATE users SET email = ? WHERE id = ?", (email, user_id))
+        log_audit(
+            conn,
+            "Users",
+            "Professor Email Updated",
+            f"Updated email for '{user['name']}' (ID {user['username']})."
+        )
+
+    flash(f"Email address updated for {user['name']}.", "success")
+    return redirect(url_for("admin_panel"))
+
+
+@app.route("/admin/professor_subjects/<int:user_id>", methods=["POST"])
+@admin_required
+def update_professor_subjects(user_id):
+    """Replaces the subjects assigned to a professor; only administrators can edit them."""
+    subjects_text = request.form.get("subjects", "")
+    if len(subjects_text) > 4000:
+        flash("The subject list is too long. Use one subject per line.", "error")
+        return redirect(url_for("admin_panel"))
+
+    subjects = []
+    seen_subjects = set()
+    for line in subjects_text.splitlines():
+        subject = line.strip()
+        if not subject:
+            continue
+        if len(subject) > 120:
+            flash("Each subject must be 120 characters or fewer.", "error")
+            return redirect(url_for("admin_panel"))
+        normalized_subject = subject.casefold()
+        if normalized_subject not in seen_subjects:
+            seen_subjects.add(normalized_subject)
+            subjects.append(subject)
+
+    with get_db() as conn:
+        user = conn.execute(
+            "SELECT username, name, role FROM users WHERE id = ?",
+            (user_id,)
+        ).fetchone()
+        if not user or user["role"] != "professor":
+            flash("Subjects can only be assigned to an existing professor.", "error")
+            return redirect(url_for("admin_panel"))
+
+        conn.execute(
+            "DELETE FROM professor_subjects WHERE professor_username = ?",
+            (user["username"],)
+        )
+        conn.executemany(
+            "INSERT INTO professor_subjects (professor_username, subject) VALUES (?, ?)",
+            [(user["username"], subject) for subject in subjects]
+        )
+        log_audit(
+            conn,
+            "Users",
+            "Professor Subjects Updated",
+            f"Updated subjects for '{user['name']}' (ID {user['username']}): {', '.join(subjects) or '(none)'}."
+        )
+
+    flash(f"Subject assignments updated for {user['name']}.", "success")
     return redirect(url_for("admin_panel"))
 
 
@@ -1721,6 +2413,10 @@ def delete_user(user_id):
             flash("Cannot remove the root administrator or the currently logged-in user.", "error")
             return redirect(url_for("admin_panel"))
 
+        conn.execute(
+            "DELETE FROM professor_subjects WHERE professor_username = ?",
+            (user["username"],)
+        )
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         log_audit(
             conn,
@@ -1729,6 +2425,57 @@ def delete_user(user_id):
             f"Removed user '{user['name']}' (ID/Username: {user['username']}, Role: {user['role']})."
         )
         flash(f"User '{user['name']}' removed.", "success")
+
+    return redirect(url_for("admin_panel"))
+
+
+@app.route("/admin/professor_request_status/<int:request_id>", methods=["POST"])
+@admin_required
+def update_professor_request(request_id):
+    """Resolves or deletes a request submitted by a professor to the secretariat."""
+    action = request.form.get("action", "resolve")
+    with get_db() as conn:
+        professor_request = conn.execute(
+            "SELECT * FROM professor_requests WHERE id = ?",
+            (request_id,)
+        ).fetchone()
+        if not professor_request:
+            flash("Secretariat request not found.", "error")
+            return redirect(url_for("admin_panel"))
+
+        if action == "delete":
+            conn.execute("DELETE FROM professor_requests WHERE id = ?", (request_id,))
+            log_audit(
+                conn,
+                "Secretariat Requests",
+                "Professor Request Deleted",
+                f"Deleted request #{request_id} from {professor_request['professor_name']} (ID {professor_request['professor_id']})."
+            )
+            flash("Secretariat request deleted.", "success")
+        elif action == "resolve":
+            if professor_request["status"] == "Pending":
+                conn.execute(
+                    "UPDATE professor_requests SET status = 'Resolved' WHERE id = ?",
+                    (request_id,)
+                )
+                log_notification(
+                    conn,
+                    professor_request["professor_id"],
+                    "admin_notice",
+                    "Secretariat request resolved",
+                    "Your request to academic administration has been marked as resolved."
+                )
+                log_audit(
+                    conn,
+                    "Secretariat Requests",
+                    "Professor Request Resolved",
+                    f"Resolved request #{request_id} from {professor_request['professor_name']} (ID {professor_request['professor_id']})."
+                )
+                flash("Secretariat request marked as resolved.", "success")
+            else:
+                flash("This secretariat request is already resolved.", "success")
+        else:
+            flash("Please choose a valid request action.", "error")
 
     return redirect(url_for("admin_panel"))
 
