@@ -111,6 +111,7 @@ Added more detailed management analytics and persistent messaging and alerts.
 - **Excel export:** added a professor directory and professor email addresses in booking history, for five worksheets total.
 - **Email announcements:** added an optional email copy for announcements to a selected professor or all professors. Each message is sent separately to avoid exposing other recipients' addresses.
 - **SMTP configuration:** host, port, username, password, sender, and TLS are configured through environment variables. Host, username, password, and sender default to blank; no test service or credentials are embedded in the code.
+- **Windows executable:** opens the local app in a browser, keeps `rooms.db` beside the executable, and runs without Flask's debug reloader by default. The development database is not bundled.
 - **Explicit delivery failures:** in-app announcements remain recorded if SMTP is unconfigured or delivery fails, and the admin panel reports that the email was not sent.
 - **Visual refinements:** email fields match other form controls; file selectors and buttons in the import forms are aligned despite help-text height differences.
 
@@ -223,5 +224,6 @@ Inclusão de indicadores gerenciais mais detalhados e de um histórico persisten
 - **Exportação Excel:** inclusão do diretório de professores e do e-mail no histórico de reservas, totalizando cinco planilhas.
 - **Comunicados por e-mail:** opção para enviar uma cópia por e-mail ao professor selecionado ou a todos. Cada mensagem é enviada separadamente, sem expor os endereços dos demais destinatários.
 - **Configuração SMTP:** host, porta, usuário, senha, remetente e TLS são definidos por variáveis de ambiente. Host, usuário, senha e remetente ficam vazios por padrão; não há serviço ou credenciais de teste embutidos no código.
+- **Executável para Windows:** abre o aplicativo local no navegador, mantém o `rooms.db` ao lado do executável e, por padrão, não usa o recarregador de depuração do Flask. O banco de desenvolvimento não é empacotado.
 - **Falhas de entrega explícitas:** o comunicado no sistema continua registrado se o SMTP não estiver configurado ou se o envio falhar; o painel informa que o e-mail não foi enviado.
 - **Refinamentos visuais:** campos de e-mail seguem o estilo dos demais controles; seletores de arquivo e botões dos formulários de importação ficam alinhados mesmo com textos de ajuda de alturas diferentes.
