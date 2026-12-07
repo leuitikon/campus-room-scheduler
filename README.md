@@ -22,9 +22,9 @@ Web system built for my university to manage classroom and lab bookings without 
 ![Professor booking screen and My Bookings modal](docs/booking_image.png)
 
 **Admin / IT Panel**
-![Admin Dashboard 1](docs/admin_image_1.png)
+![Admin Dashboard 1](docs/admin_image_1_v49.png)
 ![Admin Dashboard 2](docs/admin_image_2.png)
-![Admin Dashboard 3](docs/admin_image_3.png)
+![Admin Dashboard 3](docs/admin_image_3_v49.png)
 
 ### Features
 
@@ -116,9 +116,9 @@ Sistema web feito para a minha faculdade para reservar salas e laboratórios sem
 ![Tela de reservas do professor e modal Minhas Reservas](docs/booking_image_ptbr.png)
 
 **Painel Admin / TI**
-![Painel administrativo em português brasileiro](docs/admin_image_1_ptbr.png)
+![Painel administrativo em português brasileiro](docs/admin_image_1_ptbr_v49.png)
 ![Gerenciamento de salas em português brasileiro](docs/admin_image_2_ptbr.png)
-![Usuários, comunicados e auditoria em português brasileiro](docs/admin_image_3_ptbr.png)
+![Usuários, comunicados e auditoria em português brasileiro](docs/admin_image_3_ptbr_v49.png)
 
 ### Funcionalidades
 
